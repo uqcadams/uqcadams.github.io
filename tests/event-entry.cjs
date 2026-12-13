@@ -37,4 +37,20 @@ assert.equal(novice.listedEventTitle({name:'Server 759 SvS · 22 Nov 2026 – 28
 novice.setState({eventEntryMode:'home'});
 assert(nodes(novice.renderEventHome(),n=>n.props?.href==='./register/').length);
 assert(!nodes(novice.renderEventHome(),n=>n.props?.href==='./admin/').length);
+
+// Navigation must use identical workspaces on phones and desktops.
+const nav=new Planner({});
+nav.setState({eventHomeOpen:false,regions:[],homes:[],pool:[],mobilePanel:null});
+const mobile=()=>nav.renderWorkspaceNavigation(true);
+const active=()=>words(nodes(mobile(),n=>n.props?.['aria-current']==='page')[0]);
+assert.equal(active(),'Map');
+press(mobile(),'Zones');assert.equal(active(),'Zones');assert.equal(nav.state.toolTab,'regions');
+press(mobile(),'Players');assert.equal(active(),'Players');assert.equal(nav.state.mobilePanel,'controls');
+press(mobile(),'Deploy');assert.equal(active(),'Deploy');assert.equal(nav.state.toolTab,'deployment');
+press(nav.renderDeploymentWorkspace(),'Create an alliance zone');assert.equal(active(),'Zones');
+press(mobile(),'Details');assert.equal(active(),'Details');
+press(mobile(),'Map');assert.equal(nav.state.mobilePanel,null);
+press(nav.renderWorkspaceNavigation(),'Deployment');assert.equal(nav.state.toolTab,'deployment');
+assert(!words(nav.renderPlanMenu()).includes('Reset all'));
+assert(words(nav.renderPlanMenu()).includes('Download CSV'));
 console.log('Event entry: explicit local/shared identity, default server and query links, private-draft preservation, authoritative shared-server exports, event-code mismatch protection and invalid server inputs passed.');})().catch(e=>{console.error(e);process.exit(1)});

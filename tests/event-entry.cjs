@@ -8,4 +8,33 @@ const setup=new Planner({});setup.state.eventDirectory=[{id:'existing',name:'Exi
 const nodes=(node,predicate)=>!node||typeof node!=='object'?[]:[...(predicate(node)?[node]:[]),...(node.children||[]).flatMap(child=>nodes(child,predicate))];setup.setState({eventEntryMode:'create'});const cancel=nodes(setup.renderEventHome(),n=>n.type==='button'&&words(n)==='Cancel setup and return to joining')[0];assert.equal(cancel.props.type,'button','cancel never submits creation form');cancel.props.onClick();assert.equal(setup.state.eventEntryMode,'home');assert.equal(nodes(setup.renderEventHome(),n=>n.type==='button'&&words(n)==='Create new shared event').length,0,'guest landing has no creation submit button');
 const payloadCheck=new Planner({});payloadCheck.state.serverNumber=759;payloadCheck.state.eventDirectoryServer=123;payloadCheck.beginEventSetup();payloadCheck.reviewWeeklyEvent();let payload;payloadCheck.roomRequest=async(path,method,body)=>{if(path==='/api/rooms')payload=body;throw Error('Payload-only test; no event created');};await payloadCheck.createWeeklyEvent();assert.equal(payload.features.serverNumber,123,'review submission uses the selected target server');assert.equal(payload.features.eventListed,false,'review submission preserves private listing default');assert.equal(payload.plan.serverNumber,123,'fresh plan uses the target event server');assert.equal(payload.plan.homes.length,0,'fresh creation does not send private players');payloadCheck.setState({eventEntryMode:'create',eventStartMode:'copy'});payloadCheck.reviewWeeklyEvent();await payloadCheck.createWeeklyEvent();assert.equal(payload.plan.serverNumber,759,'explicit copy retains the private source identity in its payload');assert.equal(payload.plan.homes[0].name,'Alpha');
 const fresh=new Planner({});fresh.state.pool=[{id:'waiting',name:'Waiting',alliance:'ACM1'}];fresh.state.regions=[{id:'zone',name:'Zone',points:[{x:450,y:530},{x:460,y:530},{x:460,y:540}]}];fresh.state.excludedCells=[{x:460,y:540}];fresh.state.anchorId='a';fresh.state.outer=[[1,1],[10,1],[10,10]];fresh.state.inner=[[2,2],[3,2],[3,3]];const original=JSON.stringify(fresh.planSnapshot());fresh.beginEventSetup();const empty=plain(fresh.eventStartingPlan());for(const k of ['homes','pool','regions','excludedCells'])assert.equal(empty[k].length,0,k+' starts empty');assert.equal(empty.anchorId,null);assert.notDeepEqual(empty.outer,plain(fresh.state.outer),'fresh uses standard map geometry');assert.notDeepEqual(empty.inner,plain(fresh.state.inner));fresh.reviewWeeklyEvent();fresh.setState({eventStartMode:'copy'});fresh.createSharedRoom=()=>{throw Error('must review changed source')};await fresh.createWeeklyEvent();assert.equal(fresh.state.eventEntryMode,'create','changing starting option invalidates review');assert.equal(JSON.stringify(fresh.planSnapshot()),original,'source selection never clears the private draft');assert.deepEqual(plain(fresh.eventStartingPlan()),JSON.parse(original),'copy mode includes all private plan fields');
+
+// First-use paths exercise the same controls as the walkthrough.
+const novice=new Planner({});
+novice.setState({roomData:null,homes:[],pool:[],regions:[],serverNumber:759,eventDirectoryServer:999,eventHomeOpen:false,mode:'inspect'});
+novice.roomRequest=async()=>({events:[]});
+const press=(tree,label)=>{const control=nodes(tree,n=>n.type==='button'&&words(n)===label)[0];assert(control&&!control.props.disabled,label);control.props.onClick();};
+assert(words(novice.sectionLeft()).includes('Getting started'));
+novice.setState({addName:'Echo',addAlliance:'TEST',addLevel:25,regions:[{name:'TEST',id:'test',points:[{x:503,y:500},{x:543,y:500},{x:543,y:537},{x:503,y:537}]}]});
+press(novice.renderAddForm(true),'Add to waiting roster');
+assert.equal(novice.state.pool.length,1);
+assert.equal(novice.quickDeployRoster(novice.state.regions[0]).length,1);
+novice.setState({addName:'Echo'});novice.addWaitingPlayer();assert.equal(novice.state.pool.length,1);
+novice.setState({addName:'Scout',addLevel:27,mode:'place'});
+novice.applyCellTap({x:500,y:502});
+assert.equal(novice.state.mode,'place');assert.match(novice.state.message,/Choose another tile/);
+novice.applyCellTap({x:500,y:525});
+assert.equal(novice.state.homes[0].level,27);assert.equal(novice.state.mode,'inspect');
+press(novice.renderEventContext(),'Share this draft');
+await Promise.resolve();
+assert.equal(novice.state.eventDirectoryServer,759);
+assert.equal(novice.state.eventEntryMode,'create');
+assert.equal(novice.state.eventStartMode,'copy');
+assert.equal(novice.eventStartingPlan().pool[0].name,'Echo');
+assert.equal(novice.eventStartingPlan().homes[0].name,'Scout');
+assert.equal(novice.state.eventCreateListed,false);
+assert.equal(novice.listedEventTitle({name:'Server 759 SvS · 22 Nov 2026 – 28 Nov 2026',week:'2026-12-13'}),'Server 759 SvS · 13 Dec 2026 – 19 Dec 2026');
+novice.setState({eventEntryMode:'home'});
+assert(nodes(novice.renderEventHome(),n=>n.props?.href==='./register/').length);
+assert(!nodes(novice.renderEventHome(),n=>n.props?.href==='./admin/').length);
 console.log('Event entry: explicit local/shared identity, default server and query links, private-draft preservation, authoritative shared-server exports, event-code mismatch protection and invalid server inputs passed.');})().catch(e=>{console.error(e);process.exit(1)});

@@ -399,7 +399,13 @@ dialog.plan-share{width:min(460px,calc(100vw - 24px));overflow-wrap:anywhere}
 </style><style>.header-menu .pr-registration summary{cursor:pointer;padding:10px 0}
 .header-menu .pr-registration p{white-space:normal;font-size:13px;line-height:1.45}
 .ocr-table .ocr-row{grid-template-columns:28px minmax(0,1fr) clamp(47px,10vw,74px) clamp(74px,16vw,110px);gap:5px}
-.ocr-table .ocr-row .field{min-width:0;width:100%;padding-inline:4px}</style></head><body><div id="root"></div><script>/*
+.ocr-table .ocr-row .field{min-width:0;width:100%;padding-inline:4px}</style><style>
+.plan-share .editor-invite{border-block:1px solid #304658;padding-block:16px;margin-block:14px;display:grid;gap:10px}
+.plan-share .editor-invite :is(h2,p){margin:0}
+.plan-share .editor-invite strong{color:#81e4c6}
+.plan-share form label{display:grid;gap:5px;margin-bottom:12px}
+.plan-share [role=alert]{color:#ffb2a9}
+</style></head><body><div id="root"></div><script>/*
  React v16.0.0
  react.production.min.js
 
@@ -921,6 +927,7 @@ class Planner extends React.Component{
  }
  planAddress(){
   const s=this.state,d=s.roomData,t=s.eventEntryTarget;
+  if(this.editorToken)return '#editors='+this.editorToken;
   if(!s.eventHomeOpen)return d?this.planPath(d,this.currentView()):'';
   const server=s.eventDirectoryServer||this.eventServer();
   if(t)return t.routePath||this.planPath({room:{...t,features:{serverNumber:server}},instance:{week:t.week}});
@@ -949,6 +956,11 @@ class Planner extends React.Component{
  }
  async followPlanHash(initial=false){
   const hash=location.hash,r=this.parsePlanHash(hash),s=this.state,d=s.roomData;
+  if(/^#editors=[a-f0-9-]{36}$/i.test(hash)){
+   if(this.routeBusy||s.roomBusy||this.collaborationDraft||this.roomSending||this.roomConflict||this.roomSession&&roomDiff(this.roomBaseline,this.planSnapshot()).length){this.writePlanAddress(true);this.setState({message:'Finish your changes before switching plans.'});return;}
+   return this.enterEditorLink(hash.slice(9));
+  }
+  if(this.editorToken){this.editorToken=null;this.setState({editorJoining:false});}
   if(r.roster){this.setState({rosterSyncCode:r.roster,welcomeOpen:false,eventHomeOpen:false},()=>this.openRosterSync());return;}
   if(r.code)this.writePlanAddress(true,r.id?hash.split('?')[0]+(r.zone?'?zone='+encodeURIComponent(r.zone):''):'');
   if(this.routeBusy||s.roomBusy||this.collaborationDraft||this.roomSending||this.roomConflict||s.mode==='region'&&s.regionDraft.length>1||this.roomSession&&roomDiff(this.roomBaseline,this.planSnapshot()).length){
@@ -991,6 +1003,9 @@ class Planner extends React.Component{
  async createSharedRoom(){if(this.roomSession||this.collaborationDraft)return;this.setState({roomBusy:true,roomError:null});try{const result=await this.roomRequest('/api/rooms','POST',{name:this.state.roomName||'Shared plan',features:{registration:this.state.roomEnableRegistration,weekly:this.state.roomEnableWeekly,allianceAccess:this.state.roomEnableAllianceAccess,serverNumber:['create','review'].includes(this.state.eventEntryMode)?(this.state.eventDirectoryServer||this.eventServer()):this.eventServer(),eventListed:['create','review'].includes(this.state.eventEntryMode)&&this.state.eventCreateListed===true},plan:['create','review'].includes(this.state.eventEntryMode)?this.eventStartingPlan():this.planSnapshot()},null);this.localPlanMemory=Object.assign({},this.state);this.localHistoryMemory={past:this.historyPast,future:this.historyFuture};this.roomSession={code:result.code,id:result.state.room.id};this.roomBaseline=roomClone(result.state.plan);this.historyPast=[];this.historyFuture=[];try{sessionStorage.setItem('acm1-shared-session',JSON.stringify(this.roomSession));}catch(_){}this.applyRoomState(result.state,{hydrate:true,open:true});this.setState({roomBusy:false,eventHomeOpen:false,welcomeOpen:false,eventEntryTarget:null,roomCreatedCodes:{coordinator:result.code,viewer:result.viewerCode},roomJoinCode:'',message:'Shared room created. Your original local plan remains saved separately.'});await this.loadRoomCodes();}catch(error){this.setState({roomBusy:false,roomError:error.message});}}
  async joinSharedRoom(raw=this.state.roomJoinCode,target=this.state.eventEntryTarget,direct=false){
   let code=String(raw||'').trim();
+  if(!direct&&code.includes('#editors=')){
+   try{const url=new URL(code,location.href);if(url.origin===location.origin&&/^#editors=[a-f0-9-]{36}$/i.test(url.hash)){location.hash=url.hash;return;}}catch{}
+  }
   if(!direct&&code.includes('#')){
    let link;
    try{const url=new URL(code,location.href);link=this.parsePlanHash(url.hash);if(url.origin!==location.origin||link.invalid)throw Error();}catch(_){this.setState({roomError:'Enter a valid planner link.'});return;}
@@ -1014,7 +1029,7 @@ class Planner extends React.Component{
      if(data.room.id!==target.id||data.instance.week!==target.week)throw Error('This planning week is unavailable.');
     }
    }
-if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.state,{roomJoinCode:'',eventEntryTarget:null,roomBusy:false,eventEntryMode:'home',selectedSunday:null});this.localHistoryMemory={past:this.historyPast,future:this.historyFuture};}this.roomSession={code,id:data.room.id};this.roomBaseline=roomClone(data.plan);this.roomConflict=null;this.historyPast=[];this.historyFuture=[];try{sessionStorage.setItem('acm1-shared-session',JSON.stringify(this.roomSession));}catch(_){}this.applyRoomState(data,{hydrate:true,open:true});this.setState({eventHomeOpen:false,shareOpen:false,roomSavedDraft:null,welcomeOpen:false,eventEntryTarget:null,roomBusy:false,roomJoinCode:'',roomCreatedCodes:null,roomCodes:[],message:'Joined '+data.room.name+'. Your local plan is unchanged.'});if(target?.view)this.showPlanView(target.view,target.zone);try{const draft=JSON.parse(localStorage.getItem('acm1-room-draft:'+data.room.id)||'null');if(draft&&draft.week===data.instance.week&&!roomSame(draft.plan,data.plan))this.setState({roomSavedDraft:draft});}catch(_){}if(this.state.eventHomeOpen)this.refreshEventDirectory(this.state.eventDirectoryServer||this.eventServer());if(data.access.role==='coordinator')await this.loadRoomCodes();}catch(error){this.setState({roomBusy:false,roomError:error.message});}}
+if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.state,{editorJoining:false,editorPreview:null,roomJoinCode:'',eventEntryTarget:null,roomBusy:false,eventEntryMode:'home',selectedSunday:null});this.localHistoryMemory={past:this.historyPast,future:this.historyFuture};}this.roomSession={code,id:data.room.id};this.roomBaseline=roomClone(data.plan);this.roomConflict=null;this.historyPast=[];this.historyFuture=[];try{sessionStorage.setItem('acm1-shared-session',JSON.stringify(this.roomSession));}catch(_){}this.applyRoomState(data,{hydrate:true,open:true});this.setState({eventHomeOpen:false,shareOpen:false,roomSavedDraft:null,welcomeOpen:false,eventEntryTarget:null,roomBusy:false,roomJoinCode:'',roomCreatedCodes:null,roomCodes:[],message:'Joined '+data.room.name+'. Your local plan is unchanged.'});if(target?.view)this.showPlanView(target.view,target.zone);try{const draft=JSON.parse(localStorage.getItem('acm1-room-draft:'+data.room.id)||'null');if(draft&&draft.week===data.instance.week&&!roomSame(draft.plan,data.plan))this.setState({roomSavedDraft:draft});}catch(_){}if(this.state.eventHomeOpen)this.refreshEventDirectory(this.state.eventDirectoryServer||this.eventServer());if(data.access.role==='coordinator')await this.loadRoomCodes();}catch(error){this.setState({roomBusy:false,roomError:error.message});}}
  applyRoomState(data,{plan=data.plan,hydrate=false,open=false,afterApply}={}){this.roomApplying=true;const group=(plan.regions||[]).filter(r=>r.layout&&!r.layout.hidden).filter((r,i,a)=>r.layout.id===a[0]?.layout.id),patch=Object.assign({},roomClone(plan),hydrate?this.layoutEditorState(group):{},{serverNumber:Number(data.room.features.serverNumber)||759,eventServerInput:String(data.room.features.serverNumber||759),roomData:data,roomSync:'Synced',roomError:null,roomEnableRegistration:data.room.features.registration,roomEnableWeekly:data.room.features.weekly,roomEnableAllianceAccess:data.room.features.allianceAccess,roomName:data.room.name});if(open){let rosterLink=null;try{rosterLink=JSON.parse(sessionStorage.getItem('lastz-roster-link:'+data.room.id)||'null');}catch(_){}Object.assign(patch,{rosterLink,rosterLinkData:null,rosterSyncError:null});}if(open)Object.assign(patch,{activeWorkspace:'players',quickAddOpen:false,deployAll:false,regionFocusId:null,quickDeployPreview:null,rosterAllianceFilter:data.access.alliance?this.rosterAllianceKey({alliance:data.access.alliance}):'',addAlliance:data.access.alliance||this.state.addAlliance,roomRosterAlliance:data.access.alliance||this.state.addAlliance||'ACM1',roomRegistrationId:null,roomRegistrationDraft:null,panelKind:'tools',toolTab:data.access.role==='member'&&data.room.features.registration?'registration':'event',mobilePanel:'inspector',selectedId:null,selectedCell:null,selectedPoolId:null,selectedPoolDetails:null,regionEditId:null,mode:'inspect',regionDraft:[],quickAddOpen:false});this.setState(patch,()=>{this.roomApplying=false;if(afterApply)afterApply();});}
  stashRoomDraft(){if(!this.roomSession||!this.state.roomData)return;try{localStorage.setItem('acm1-room-draft:'+this.state.roomData.room.id,JSON.stringify({week:this.state.roomData.instance.week,plan:this.planSnapshot(),baseline:this.roomBaseline,savedAt:new Date().toISOString()}));}catch(_){} }
  queueRoomSave(){if(this.collaborationDraft)return;if(!this.roomSession||this.roomApplying||this.state.roomData?.instance.archived||this.roomConflict)return;if(!roomDiff(this.roomBaseline||this.planSnapshot(),this.planSnapshot()).length)return;this.stashRoomDraft();this.setState({roomSync:'Changes pending'});clearTimeout(this.roomSaveTimer);this.roomSaveTimer=setTimeout(()=>this.flushRoomChanges(),650);}
@@ -1028,9 +1043,104 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
   const base=location.origin+location.pathname+this.planPath(this.state.roomData,this.currentView());
   return code?base+(base.includes('?')?'&':'?')+'room='+encodeURIComponent(code):base;
  }
+ async invitationAction(action,fields={}){
+  const session=this.roomSession;if(!session)return;
+  const api=(action,fields)=>this.roomRequest('/api/editor-invites','POST',{action,...fields},session.code);
+  this.setState({inviteBusy:true,inviteError:'',shareFallback:'',shareNote:''});
+  try{
+   if(action==='delegate'){
+    const result=await api(action,fields);
+    if(session===this.roomSession)this.setState({delegateLink:this.roomShareURL(result.code),delegateName:''});
+    return;
+   }
+   if(action!=='list')await api(action,fields);
+   const info=await api('list',{});
+   if(session!==this.roomSession)return;
+   this.setState({inviteInfo:info});
+   if(action==='approve'||action==='list'&&this.state.roomData?.access.role==='coordinator')await this.loadRoomCodes();
+  }catch(error){if(session===this.roomSession)this.setState({inviteError:error.message});}
+  finally{if(session===this.roomSession)this.setState({inviteBusy:false});}
+ }
+ async copyEditorURL(url){
+  try{await navigator.clipboard.writeText(url);this.setState({shareNote:'Link copied.',shareFallback:''});}
+  catch{this.setState({shareFallback:url,shareNote:'Select and copy this link.'});}
+ }
+ invitationPanel(){
+  const s=this.state,d=s.roomData,info=s.inviteInfo,link=info?.invite,busy=s.inviteBusy;
+  if(!d.room.features.allianceAccess||d.instance.archived||d.instance.closed)return null;
+  const action=(title,fn,disabled=false)=>btn(title,fn,'widebutton',busy||disabled);
+  const hint=t=>h('p',{className:'event-help'},t);
+  if(d.access.role==='officer')return info?.canInvite?h('section',null,h('h2',null,'Invite another '+d.access.alliance+' editor'),
+   hint('Only send this personal invitation to the named player. It grants editing access until revoked.'),
+   fld('Player name',s.delegateName||'',delegateName=>this.setState({delegateName,delegateLink:''}),{type:'text'}),
+   s.delegateLink?action('Copy personal invitation',()=>this.copyEditorURL(s.delegateLink)):action('Create personal invitation',()=>this.invitationAction('delegate',{person:s.delegateName}),!s.delegateName?.trim())):null;
+  if(d.access.role!=='coordinator')return null;
+  const mode=link?.mode||s.inviteMode||'open',modes={open:'Open',approval:'Approval required',first:'First claim'};
+  return h('section',{className:'editor-invite'},h('h2',null,'Invite alliance editors'),
+   hint('Share one link with alliance leaders. Each editor chooses an alliance and gets a personal code.'),
+   link?h('strong',null,modes[mode]):h('label',null,'Joining permissions',h('select',{className:'field',disabled:busy,value:mode,onChange:e=>this.setState({inviteMode:e.target.value})},Object.entries(modes).map(([k,v])=>h('option',{key:k,value:k},v)))),
+   hint({open:'Anyone with the link can edit any alliance they choose. A revoked editor can rejoin while this link is active.',approval:'You review each request here before the player can edit.',first:'The first person to claim an alliance can invite other editors for it. Alliances with an editor are already claimed.'}[mode]),
+   hint('The join link expires at weekly rollover. Granted access continues until revoked.'),
+   link?btn('Copy alliance collaboration link',()=>this.copyEditorURL(location.origin+location.pathname+'#editors='+link.token),'widebutton primary',busy):btn('Create collaboration link',()=>this.invitationAction('create',{mode}),'widebutton primary',busy||!info),
+   link?action('Disable link',()=>{if(window.confirm('Stop new sign-ups and decline outstanding requests? Existing editors keep access.'))this.invitationAction('stop');}):null,
+   mode==='approval'&&link?h('div',null,h('strong',null,'Pending requests · '+info.requests.length),
+    info.requests.map(q=>h('div',{key:q.id},h('p',null,q.person+' · '+q.alliance),h('div',{className:'btnrow'},action('Approve',()=>this.invitationAction('approve',{id:q.id})),action('Decline',()=>this.invitationAction('decline',{id:q.id})))))):null,
+   action('Refresh access',()=>this.invitationAction('list')));
+ }
+ async enterEditorLink(token,submit=false){
+  const key='lz-editor:'+token;
+  this.editorToken=token;
+  const call=(action,fields={})=>this.roomRequest('/api/editor-invites','POST',{action,...fields},null);
+  this.setState({editorJoining:true,editorBusy:true,editorError:'',welcomeOpen:false,eventHomeOpen:false,shareOpen:false,...(!submit?{editorPreview:null,editorPending:false,editorTag:'',editorOther:'',editorPerson:''}:{})});
+  try{
+   let saved;
+   try{saved=JSON.parse(localStorage.getItem(key)||'null');}catch{}
+   let result=saved;
+   if(saved?.ticket)result=await call('status',{ticket:saved.ticket});
+   else if(!saved?.code){
+    if(!submit){
+     const preview=await call('preview',{token});
+     if(this.editorToken===token)this.setState({editorPreview:preview,editorTag:preview.tags.length?'':'__new'});
+     return;
+    }
+    const s=this.state;
+    result=await call('join',{token,person:s.editorPerson.trim(),alliance:(s.editorTag==='__new'?s.editorOther:s.editorTag).trim()});
+   }
+   if(this.editorToken!==token)return;
+   if(result.status==='declined')throw Error('This request was declined. Contact the organiser.');
+   if(result.code||result.ticket)try{localStorage.setItem(key,JSON.stringify(result));}catch{}
+   if(!result.code){this.setState({editorPending:true});return;}
+   await this.joinSharedRoom(result.code,null,true);
+   if(this.roomSession?.code!==result.code){
+    try{localStorage.removeItem(key);}catch{}
+    throw Error(this.state.roomError||'Unable to open this plan. Ask the organiser to check your access.');
+   }
+   this.editorToken=null;
+   this.setState({editorJoining:false,editorPending:false,editorPreview:null,editorPerson:'',editorOther:'',editorTag:''},()=>this.writePlanAddress(true));
+  }catch(e){this.setState({editorError:e.message});}
+  finally{this.setState({editorBusy:false});}
+ }
+ renderEditorJoin(){
+  const s=this.state,p=s.editorPreview,busy=s.editorBusy,other=s.editorTag==='__new';
+  const close=()=>{if(busy)return;this.editorToken=null;this.setState({editorJoining:false,eventHomeOpen:!this.roomSession},()=>this.writePlanAddress(true));};
+  const submit=()=>this.enterEditorLink(this.editorToken,true);
+  return h('dialog',{className:'event-home plan-share',ref:el=>{if(el&&!el.open)el.showModal();},'aria-label':'Join as an alliance editor',onCancel:e=>{e.preventDefault();close();},onKeyDown:e=>e.stopPropagation()},
+   h('h1',null,'Join as an alliance editor'),
+   p?h('p',null,'Server '+p.server+' · '+p.name+' · '+p.week):null,
+   s.editorPending?h('section',null,h('p',null,'Waiting for organiser approval. Check here or reopen this link in the same browser.'),btn('Check approval',submit,'widebutton primary',busy)):
+   p?h('form',{onSubmit:e=>{e.preventDefault();submit();}},
+    h('label',null,'Your player name',h('input',{className:'field',required:true,maxLength:60,value:s.editorPerson,onChange:e=>this.setState({editorPerson:e.target.value})})),
+    p.tags.length?h('label',null,'Your alliance',h('select',{className:'field',value:s.editorTag,required:true,onChange:e=>this.setState({editorTag:e.target.value})},h('option',{value:'',disabled:true},'Choose an alliance'),p.tags.map(t=>h('option',{key:t,value:t},t)),h('option',{value:'__new'},'Add another alliance…'))):null,
+    other?h('label',null,'Alliance tag',h('input',{className:'field',required:true,maxLength:32,placeholder:'HEAT',value:s.editorOther,onChange:e=>this.setState({editorOther:e.target.value})})):null,
+    h('p',{className:'event-help'},'View the whole map and edit your alliance’s roster, zones and deployment. This browser remembers your access.'),
+    p.mode==='first'?h('p',null,'Only unclaimed alliances are available. You can invite other editors after joining.'):null,
+    h('button',{type:'submit',className:'widebutton primary',disabled:busy||!s.editorPerson?.trim()||!(other?s.editorOther:s.editorTag)?.trim()},p.mode==='approval'?'Request editing access':'Join planning session')):null,
+   busy?h('p',{role:'status'},'Checking access…'):null,s.editorError?h('p',{role:'alert'},s.editorError):null,
+   btn('Cancel',close,'event-text-button',busy));
+ }
  openPlanShare(){
-  this.setState({shareOpen:true,shareLoading:this.state.roomData?.access.role==='coordinator',roomCodes:[],shareNote:'',shareFallback:'',shareTag:'',planActionsOpen:false});
-  if(this.state.roomData?.access.role==='coordinator')this.loadRoomCodes();
+  this.setState({shareOpen:true,inviteMode:'open',inviteInfo:null,inviteError:'',delegateLink:'',delegateName:'',shareLoading:this.state.roomData?.access.role==='coordinator',roomCodes:[],shareNote:'',shareFallback:'',shareTag:'',planActionsOpen:false});
+  if(['coordinator','officer'].includes(this.state.roomData?.access.role))this.invitationAction('list');
  }
  async copyPlanLink(code){
   const url=this.roomShareURL(code);
@@ -1061,14 +1171,15 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
   return h('dialog',{className:'event-home plan-share','aria-labelledby':'share-heading',ref:el=>{if(el&&!el.open)el.showModal();},onCancel:e=>{e.preventDefault();close();},onKeyDown:e=>e.stopPropagation()},
    h('h1',{id:'share-heading'},'Share plan'),
    h('p',null,this.listedEventTitle({name:d.room.name,week:d.instance.week})),
-   btn('Copy plan link',()=>this.copyPlanLink(),'widebutton primary'),
+   btn('Copy plan link (existing access)',()=>this.copyPlanLink(),'widebutton primary'),
    h('p',{className:'event-help'},'Opens this week and view. Recipients need their own access.'),
-   admin?h('section',null,h('h2',null,'Invitations'),
+   this.invitationPanel(),s.inviteError?h('p',{role:'alert'},s.inviteError):null,
+   admin?h('section',null,h('h2',null,'Direct invitations'),
     h('p',{className:'event-help'},'Anyone with an invitation can use its permissions across this room’s weeks until revoked.'),
     s.shareLoading?h('p',{role:'status'},'Loading invitations…'):viewer?copy('Copy viewer link',viewer):btn('Create viewer invitation',()=>this.issuePlanInvite('viewer'),'widebutton',s.roomBusy),
     d.room.features.allianceAccess?h('form',{onSubmit:e=>{e.preventDefault();this.issuePlanInvite('officer');}},
      h('label',null,'Alliance tag',h('input',{className:'field',placeholder:'HEAT',required:true,value:s.shareTag,onChange:e=>this.setState({shareTag:e.target.value})})),
-     h('button',{className:'widebutton',disabled:s.roomBusy},'Create alliance invitation'),
+     h('button',{className:'widebutton',disabled:s.roomBusy},'Create invitation for this alliance'),
      h('p',{className:'event-help'},'Officers can edit their alliance’s roster and zones.')):null,
     codes.filter(c=>c.role==='officer').map(c=>h('div',{key:c.id},copy('Copy link · '+c.alliance+' · '+(c.label||'Officer'),c))),
     h('p',{className:'event-help'},'Organiser links are under Manage access. They grant full control and cannot be revoked here.'),
@@ -2321,7 +2432,7 @@ if(removed.length)this.requestConfirmation({title:'Remove assigned zones?',messa
  this.collaborationDraft?h('div',{className:'collaboration-banner',role:'status'},h('strong',null,s.collaborationReviewId?'Proposed map preview · read-only':'Proposal draft · not saved or published'),btn('Open proposal panel',()=>this.openTools('collaboration')),btn('Cancel preview',()=>this.cancelCollaborationProposal())):null,h('main',{className:'shell'+(zone?' zshell':'')+(open?' right-open':'')},zone?this.zonePanel():this.sectionLeft(),h('section',{className:'mapwrap','aria-label':'Deployment map',onDragOver:e=>this.mapDragOver(e),onDrop:e=>this.mapDrop(e),onDragLeave:e=>{if(this.rosterDrag&&!e.currentTarget.contains(e.relatedTarget))this.setState({hover:null});}},h('canvas',{tabIndex:0,onContextMenu:e=>this.mapContextMenu(e),onDoubleClick:e=>this.openRegionAtPixel(e),ref:c=>{this.canvas=c;},'aria-label':'Interactive hexagonal capital territory map'}),h('div',{className:'map-tools'},btn('−',()=>this.zoom(1/1.23)),btn('+',()=>this.zoom(1.23)),btn('Fit',()=>this.fit(),'fit'),btn(s.showAllCoords?'All XY ✓':'All XY',()=>this.toggleAllCoords(),'fit coords-toggle'+(s.showAllCoords?' active':'')),btn('Layers',()=>this.openTools('geometry'),'fit'),h('button',{type:'button',className:'fit zone-visibility','aria-label':'Show zones on map','aria-pressed':!!s.showRegions,title:s.showRegions?'Hide zones':'Show zones',onClick:()=>this.setState({showRegions:!s.showRegions})},s.showRegions?'Zones ✓':'Zones'),this.anchorHQ()?btn('Anchor',()=>this.focusHQ(),'fit'):null),this.renderRegionTask(),this.previewActions(),this.renderRosterDropPreview(),s.showAllCoords&&s.radius<12?h('div',{className:'map-zoom-hint'},'Zoom in to read all cell coordinates'):null,task?h('div',{className:'task-strip',role:'status'},h('div',null,h('strong',null,task.title),s.rosterDragId&&s.hover?h('strong',null,'Drop at X: '+s.hover.x+' · Y: '+s.hover.y):null,h('span',null,task.block?'Click a cell to block or unblock it.':task.drag?'Drag the selected HQ. Drag empty ground to pan.':'Choose a destination tile on the map.'),preview?h('span',{className:preview.ok?'':'badge-error'},preview.ok?'✓ Clear footprint · '+(preview.canShield?'Can shield':'Cannot shield'):preview.reasons.join(' · ')):null),btn(task.block||task.drag?'Done':'Cancel',()=>this.cancelTask(),'smallbutton')):null,
  h('details',{className:'terrain-control'},h('summary',{'aria-label':'Map style: '+(s.terrainStyle?'Terrain':'Classic')},h('span',{className:'terrain-thumbnail '+(s.terrainStyle?'is-terrain':'is-classic'),'aria-hidden':true}),h('span',null,'▱ Map style')),h('div',{className:'terrain-picker',role:'group','aria-label':'Map style'},h('strong',null,'Map style'),h('button',{type:'button','aria-pressed':!s.terrainStyle,onClick:()=>this.setState({terrainStyle:false})},h('span',{className:'terrain-thumbnail is-classic','aria-hidden':true}),'Classic'),h('button',{type:'button','aria-pressed':!!s.terrainStyle,onClick:()=>this.setState({terrainStyle:true})},h('span',{className:'terrain-thumbnail is-terrain','aria-hidden':true}),'Terrain'),h('p',null,'Brown · mud, no shield',h('br'),'Green · grass, can shield'))),h('div',{className:'coordcard'},h('div',{className:'coordval'},hover?'X: '+hover.x+' · Y: '+hover.y:'Select a cell or player'),h('div',{className:'subtle zoom-readout'},'Zoom '+s.radius.toFixed(1)+'px'),hover?h('div',{className:'subtle'},canShield(hover,s.outer)?'Can shield · centre outside mud':'Cannot shield · centre in mud'):null),h('details',{className:'map-key'},h('summary',null,'Zone key'),h('p',null,'Red · no HQ footprint overlap'),h('p',null,'Mud · placement allowed, no shielding'),h('p',null,'Outside mud · centre can shield'))),open?this.sectionRight():null),
  h('div',{className:'feedback'+(s.message?' has-message':''),role:'status','aria-live':'polite'},h('span',null,s.message||(zone?'':s.mode==='place'?'Choose a clear tile for the entire HQ footprint.':'Select a player to deploy, move or copy coordinates.')),s.message?btn('Dismiss',()=>this.setState({message:null}),'feedback-dismiss'):null),
- this.renderBulk(),this.renderBoundaryDetails(),this.renderEventHome(),this.renderPlanShare(),this.renderWelcome(),this.renderConfirmation(),this.renderHQMenu(),this.renderScreenshotImport(),this.renderWorkspaceNavigation(true));}
+ this.renderBulk(),this.renderBoundaryDetails(),s.editorJoining?this.renderEditorJoin():this.renderEventHome(),this.renderPlanShare(),this.renderWelcome(),this.renderConfirmation(),this.renderHQMenu(),this.renderScreenshotImport(),this.renderWorkspaceNavigation(true));}
 
 }
 ReactDOM.render(h(Planner),document.getElementById('root'));

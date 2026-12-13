@@ -1909,7 +1909,7 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
  anchorCapitalCentre(){const s=this.state;if(s.mode!=='region')return;if(s.regionDraft.some(p=>Math.hypot(p.x-500,p.y-500)<1e-7)){this.setState({message:'Capital centre is already a corner of this boundary.'});return;}this.addRegionPoint(this.worldPixel(CAPITAL_CENTRE));}
  findCapitalCentre(){this.centreOn(CAPITAL_CENTRE);}
  layoutFootprint(){const s=this.state;return s.outer.map(([x,y])=>({x:x+parity(y)*.5,y}));}
- generateAllianceLayout(){const s=this.state,existing=s.regions.filter(r=>r.layout?.id===s.activeLayoutId),count=Number(s.layoutCount);if(!Number.isInteger(count)||count<1||count>36){this.setState({message:'Choose between 1 and 36 zones.'});return false;}if(existing.length!==count&&existing.some(r=>r.layout.locked)){this.setState({message:'Unlock region shares before changing the number of zones.'});return false;}const aligned=existing.slice(0,count),old=aligned,entries=aligned.map(r=>({name:r.name,tier:'major'}));while(entries.length<count)entries.push({name:this.nextZoneName(entries.map(e=>e.name)),tier:'major'});const base={full:0,east:-90,south:0,west:90,north:180}[s.layoutCoverage],span=s.layoutCoverage==='full'?360:existing[0]?.layout.coverage===s.layoutCoverage?existing[0].layout.span:180,start=base+90+Number(s.layoutRotation||0);if(!Number.isFinite(start)){this.setState({message:'Enter a valid rotation.'});return false;}const baseDomain=this.layoutFootprint(),maxRadius=Math.max(...baseDomain.map(p=>Math.hypot(SQRT3*(p.x-500),1.5*(p.y-500)))),scale=1+12*SQRT3/maxRadius,domain=baseDomain.map(p=>({x:500+(p.x-500)*scale,y:500+(p.y-500)*scale})),id=existing.length?s.activeLayoutId:'layout-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),tiers=entries.map(e=>e.tier),sizingChanged=existing.length!==count;try{const shares=sizingChanged?Array(count).fill(100/count):old.map(r=>r.layout.share),offsets=!sizingChanged?old.map(r=>Number.isFinite(r.layout.offset)?r.layout.offset:this.inferLayoutOffset(r)):shares.map((v,i)=>shares.slice(0,i).reduce((a,b)=>a+b,0)),points=!sizingChanged?shares.map((share,i)=>allocationPolygons(domain,start,span,offsets[i]>1e-8?[offsets[i],share]:[share]).at(-1)):allocationPolygons(domain,start,span,shares),name=s.layoutGroupName.trim()||'Layout '+(this.layoutGroups().length+1),regions=points.map((p,i)=>({id:aligned[i]?.id||id+'-'+i+'-'+Math.random().toString(36).slice(2,6),name:entries[i].name,...(aligned[i]?.zoneLabel?{zoneLabel:aligned[i].zoneLabel}:{}),...(aligned[i]?.ownerAlliance?{ownerAlliance:aligned[i].ownerAlliance}:{}),colour:aligned[i]?.colour||this.unusedLayoutColour(i,aligned),opacity:aligned[i]?.opacity||.2,points:p,layout:{id,domain,start,span,share:shares[i],offset:offsets[i],name,rotation:Number(s.layoutRotation||0),extended:true,baseDomain,coverage:s.layoutCoverage,extent:'territory',locked:!!aligned[i]?.layout.locked,hidden:false,tier:tiers[i],weighted:true,majorWeight:2}}));this.setState(Object.assign(this.allianceLists(regions),{regions:s.regions.filter(r=>r.layout?.id!==id).map(r=>r.layout?Object.assign({},r,{layout:Object.assign({},r.layout,{hidden:true})}):{...r,manualExtended:true}).concat(regions),activeLayoutId:id,layoutGroupName:name,layoutNames:regions.map(r=>r.name).join(', '),layoutTiers:tiers,layoutWeighted:true,layoutMajorWeight:2,showRegions:true,regionEditId:null,mode:'inspect',regionDraft:[],message:existing.length?'Applied layout updated. Undo restores the previous version.':'Select a zone to assign an alliance.'}));return true;}catch(err){this.setState({message:err.message});return false;}}
+ generateAllianceLayout(){const s=this.state,existing=s.regions.filter(r=>r.layout?.id===s.activeLayoutId),count=Number(s.layoutCount);if(!Number.isInteger(count)||count<1||count>36){this.setState({message:'Choose between 1 and 36 zones.'});return false;}if(existing.length!==count&&existing.some(r=>r.layout.locked)){this.setState({message:'Unlock region shares before changing the number of zones.'});return false;}const aligned=existing.slice(0,count),old=aligned,entries=aligned.map(r=>({name:r.name,tier:'major'}));while(entries.length<count)entries.push({name:this.nextZoneName(entries.map(e=>e.name)),tier:'major'});const base={full:0,east:-90,south:0,west:90,north:180}[s.layoutCoverage],span=existing[0]?.layout.coverage===s.layoutCoverage?existing[0].layout.span:s.layoutCoverage==='full'?360:180,start=base+90+Number(s.layoutRotation||0);if(!Number.isFinite(start)){this.setState({message:'Enter a valid rotation.'});return false;}const baseDomain=this.layoutFootprint(),maxRadius=Math.max(...baseDomain.map(p=>Math.hypot(SQRT3*(p.x-500),1.5*(p.y-500)))),scale=1+12*SQRT3/maxRadius,domain=baseDomain.map(p=>({x:500+(p.x-500)*scale,y:500+(p.y-500)*scale})),id=existing.length?s.activeLayoutId:'layout-'+Date.now()+'-'+Math.random().toString(36).slice(2,7),tiers=entries.map(e=>e.tier),sizingChanged=existing.length!==count;try{const shares=sizingChanged?Array(count).fill(100/count):old.map(r=>r.layout.share),offsets=!sizingChanged?old.map(r=>Number.isFinite(r.layout.offset)?r.layout.offset:this.inferLayoutOffset(r)):shares.map((v,i)=>shares.slice(0,i).reduce((a,b)=>a+b,0)),points=!sizingChanged?shares.map((share,i)=>allocationPolygons(domain,start,span,offsets[i]>1e-8?[offsets[i],share]:[share]).at(-1)):allocationPolygons(domain,start,span,shares),name=s.layoutGroupName.trim()||'Layout '+(this.layoutGroups().length+1),regions=points.map((p,i)=>({id:aligned[i]?.id||id+'-'+i+'-'+Math.random().toString(36).slice(2,6),name:entries[i].name,...(aligned[i]?.zoneLabel?{zoneLabel:aligned[i].zoneLabel}:{}),...(aligned[i]?.ownerAlliance?{ownerAlliance:aligned[i].ownerAlliance}:{}),colour:aligned[i]?.colour||this.unusedLayoutColour(i,aligned),opacity:aligned[i]?.opacity||.2,points:p,layout:{id,domain,start,span,share:shares[i],offset:offsets[i],name,rotation:Number(s.layoutRotation||0),extended:true,baseDomain,coverage:s.layoutCoverage,extent:'territory',locked:!!aligned[i]?.layout.locked,hidden:false,tier:tiers[i],weighted:true,majorWeight:2}}));this.setState(Object.assign(this.allianceLists(regions),{regions:s.regions.filter(r=>r.layout?.id!==id).map(r=>r.layout?Object.assign({},r,{layout:Object.assign({},r.layout,{hidden:true})}):{...r,manualExtended:true}).concat(regions),activeLayoutId:id,layoutGroupName:name,layoutNames:regions.map(r=>r.name).join(', '),layoutTiers:tiers,layoutWeighted:true,layoutMajorWeight:2,showRegions:true,regionEditId:null,mode:'inspect',regionDraft:[],message:existing.length?'Applied layout updated. Undo restores the previous version.':'Select a zone to assign an alliance.'}));return true;}catch(err){this.setState({message:err.message});return false;}}
 
  growthInfo(r){
   const l=r.layout,regions=this.state.regions;
@@ -1925,6 +1925,11 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
    let low=0,high=360;
    for(let i=0;i<44;i++){const mid=(low+high)/2;if(area(mid)<total)low=mid;else high=mid;}
    return Math.abs(total-full)<1e-7?360:high;
+ }
+ zoneSizeRange(info,id){
+  const original=info.group.find(z=>z.id===id);
+  const start=Number((info.current*original.layout.share/info.base).toFixed(2));
+  return {start,min:Math.min(.1,start),max:Number((start+info.max).toFixed(2))};
  }
  growZone(id,value){
   const s=this.state,r=s.regions.find(z=>z.id===id);
@@ -1942,7 +1947,8 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
     const original=new Map(group.map(z=>[z.id,z]));
     return apply(s.regions.map(z=>original.get(z.id)||z));
    }
-   if(!Number.isFinite(extra)||extra<=0||extra>max)throw Error('Choose an increase up to '+max+'%.');
+   const range=this.zoneSizeRange(edit.info,id);
+   if(!Number.isFinite(extra)||range.start+extra<range.min-1e-8||extra>max)throw Error('Choose a zone size within the available territory.');
    const added=extra===max?full-used:base*extra/100,total=used+added;
    const span=this.spanForArea(area,total,full);
    let offset=0;
@@ -1954,7 +1960,7 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
    const regions=this.reflowReservedRegions(s.regions.map(z=>updates.get(z.id)||z));
    for(const z of group){
     const expected=current*z.layout.share/100+(z.id===id?added:0);
-    if(Math.abs(polyAreaMulti(regionPolys(regions.find(x=>x.id===z.id)))-expected)>Math.max(.0001,expected*.00001))throw Error('Unable to preserve neighbouring areas. Try a smaller increase.');
+    if(Math.abs(polyAreaMulti(regionPolys(regions.find(x=>x.id===z.id)))-expected)>Math.max(.0001,expected*.00001))throw Error('Unable to preserve neighbouring areas. Try a smaller adjustment.');
    }
    return apply(regions);
   }catch(error){this.setState({message:error.message});return false;}
@@ -1965,14 +1971,14 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
  }
  renderGrowth(r){
   const edit=this.state.growthEdit?.id===r.id?this.state.growthEdit:null;
-  const {max}=edit?.info||this.growthInfo(r),value=edit?.value||0,locked=!!r.layout.locked;
-  const remaining=Math.max(0,Number((max-value).toFixed(2)));
+  const info=edit?.info||this.growthInfo(r),{start,min,max}=this.zoneSizeRange(info,r.id);
+  const value=Number((start+(edit?.value||0)).toFixed(2)),remaining=Number((max-value).toFixed(2));
   return h('div',{className:'zgrowth'},
-   h('label',{className:'field-label'},'Expand into free space · +'+value+'%',
-    h('input',{type:'range',min:0,max:Math.max(0,max),step:.01,value,disabled:locked||max<=0,
-     'aria-label':'Expand into free space','aria-valuetext':value+'% added, '+remaining+'% available',
-     onChange:e=>this.growZone(r.id,e.target.value)})),
-   h('p',{className:'hint'},locked?'Unlock this zone to expand it.':remaining?remaining+'% available · Other zones keep their area.':'No free territory remains.'),
+   h('label',{className:'field-label'},'Zone size · '+value+'% of original area',
+    h('input',{type:'range',min,max,step:.01,value,disabled:!!r.layout.locked||max<=min,
+     'aria-label':'Shrink or expand zone','aria-valuetext':value+'% of original area, '+remaining+'% available',
+     onChange:e=>this.growZone(r.id,Number((Number(e.target.value)-start).toFixed(2)))})),
+   h('p',{className:'hint'},r.layout.locked?'Unlock this zone to resize it.':remaining?'Drag left to free space or right to use it. '+remaining+'% available.':'Drag left to free space. Other zones keep their area.'),
    this.coverageText(r));
  }
  resizeRegionShare(id,rawShare){const s=this.state,target=s.regions.find(r=>r.id===id),share=Number(rawShare);if(!target?.layout||!Number.isFinite(share)||share<=0||share>100){this.setState({message:'Enter a share greater than 0 and at most 100%.'});return false;}if(target.layout.locked){this.setState({message:'Unlock this region’s share before resizing it.'});return false;}const group=s.regions.filter(r=>r.layout?.id===target.layout.id),fixed=group.filter(r=>r.id!==id&&r.layout.locked),others=group.filter(r=>r.id!==id&&!r.layout.locked),fixedTotal=fixed.reduce((n,r)=>n+r.layout.share,0),remaining=100-fixedTotal-share;if(remaining<-.000001||(others.length&&remaining<=.000001)||(!others.length&&fixed.length&&Math.abs(remaining)>.000001)){this.setState({message:others.length?'This share would use territory reserved by locked regions or leave no room for other unlocked regions.':'Unlock another region to redistribute its share.'});return false;}const oldOthers=others.reduce((n,r)=>n+r.layout.share,0),shares=group.map(r=>r.id===id?share:r.layout.locked?r.layout.share:remaining*r.layout.share/oldOthers);try{const l=target.layout,polygons=allocationPolygons(l.domain,l.start,l.span,shares),updates=new Map(group.map((r,i)=>[r.id,Object.assign({},r,{points:polygons[i],layout:Object.assign({},r.layout,{share:shares[i],offset:shares.slice(0,i).reduce((a,b)=>a+b,0)})})]));this.historyGroup='layout:'+l.id+':shares';this.setState({regions:s.regions.map(r=>updates.get(r.id)||r),regionShare:share,message:'Shares updated. Locked percentages preserved; unlocked regions adjusted proportionally.'});return true;}catch(err){this.setState({message:err.message});return false;}}

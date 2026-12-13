@@ -266,6 +266,36 @@
  .ui-v2 .task-strip{top:55px}
 }
 </style>
+<style>
+dialog.lz-start{width:min(540px,calc(100vw - 20px));padding:clamp(14px,4vw,32px);text-align:center;background:#0e1c2b;border:1px solid #30495d;box-shadow:0 24px 80px #0005}
+.lz-start::backdrop{background:#06111bee;backdrop-filter:blur(6px)}
+.lz-start h1{margin:0;letter-spacing:-.04em;font-size:clamp(25px,6vw,34px)}
+.lz-week{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;margin:18px 0 10px;font-weight:620;font-size:clamp(14px,3.7vw,18px);font-variant-numeric:tabular-nums}
+.lz-week small{display:block;color:#9bb4c9;font-size:13px;font-weight:500;margin-bottom:3px}
+.lz-week button,.lz-tabs button,.lz-action{background:#172c40;border:1px solid #324c62;color:#edf6ff;border-radius:10px;font-weight:600}
+.lz-week button{height:44px;font-size:22px}
+.lz-start{--sheet:#123138;--rim:#66d7be}
+.lz-tabs{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:22px 0 0;align-items:end}
+.lz-tabs button{position:relative;min-height:62px;padding:10px 6px;border-radius:13px 13px 0 0;border-bottom:0;background:#0a1624;color:#afc4d5;font-size:clamp(15px,3.7vw,18px);line-height:1.25}
+.lz-tabs button[aria-selected=true]{background:var(--sheet);color:#a0f6de;border-color:var(--rim);box-shadow:inset 0 4px var(--rim);font-weight:750;padding-top:14px;min-height:70px}
+.lz-tabs button[aria-selected=true]::after{content:'';position:absolute;bottom:-2px;left:0;right:0;height:3px;background:var(--sheet)}
+.lz-start .lz-tabs button:hover{filter:none;text-decoration:none;color:white}
+.lz-tabs button[aria-selected=false]:hover{background:#1a3146}
+.lz-start .lz-tabs button:focus-visible{outline-offset:-6px}
+.lz-panel{text-align:left;border:1px solid var(--rim);border-radius:0 0 13px 13px;background:var(--sheet);padding:4px clamp(12px,3vw,20px) 12px}
+.lz-panel .lz-action+.lz-action{border-color:#305158}
+.lz-action{text-align:left;display:flex;align-items:center;justify-content:space-between;width:100%;min-height:56px;background:transparent;border:0;border-radius:0;padding:10px 4px;gap:8px;overflow-wrap:anywhere}
+.lz-action+.lz-action{border-top:1px solid #26394b}
+.lz-action:after{content:'›';color:#75dfc7;font-size:22px}
+.lz-start button:hover{filter:brightness(1.13);text-decoration:underline}
+.lz-start form{padding:12px 0}
+.lz-start .field{margin:8px 0 12px;width:100%;font-size:16px}
+.lz-start summary{cursor:pointer;padding:12px 0}
+.lz-server,.lz-start .registration-entry{font-size:14px;color:#a9c0d3}
+.lz-start .registration-entry{display:inline-block;padding:8px 0 12px}
+.lz-past button{margin:4px}
+.lz-start :focus-visible{outline:2px solid #ffdb93;outline-offset:2px}
+</style>
 </head><body><div id="root"></div><script>/*
  React v16.0.0
  react.production.min.js
@@ -799,31 +829,128 @@ class Planner extends React.Component{
  async refreshEventDirectory(server=this.eventServer()){const n=Number(server);if(!Number.isInteger(n)||n<1||n>999999){this.setState({eventDirectoryError:'Enter a server number between 1 and 999999.'});return;}const epoch=(this.eventDirectoryEpoch||0)+1;this.eventDirectoryEpoch=epoch;this.setState({eventDirectory:[],eventDirectoryBusy:true,eventDirectoryError:null,eventDirectoryServer:n});try{const data=await this.roomRequest('/api/events?server='+n,'GET',undefined,null);if(epoch!==this.eventDirectoryEpoch)return;this.setState({eventDirectory:data.events,eventDirectoryBusy:false});}catch(e){if(epoch===this.eventDirectoryEpoch)this.setState({eventDirectoryBusy:false,eventDirectoryError:'Could not load shared events. You can still enter your access code. '+e.message});}}
  chooseEventServer(){const n=Number(this.state.eventServerInput);if(!Number.isInteger(n)||n<1||n>999999){this.setState({eventDirectoryError:'Enter a server number between 1 and 999999.'});return;}this.setState({eventEntryTarget:null,eventEntryMode:'home'});if(!this.roomSession&&!this.state.homes.length&&!this.state.pool.length&&!this.state.regions.length)this.setState({serverNumber:n},()=>this.save());this.refreshEventDirectory(n);}
  async openEventWithCode(){if(!String(this.state.roomJoinCode||'').trim()){this.setState({roomError:'Enter the access code or plan link your alliance leader or organiser sent you.'});return;}await this.joinSharedRoom();}
- async createWeeklyEvent(){if(this.state.roomBusy)return;if(this.roomSession){this.setState({roomError:'Return to your private draft before setting up a separate event.'});return;}if(this.state.eventEntryMode!=='review'||this.state.eventSetupSignature!==this.eventSetupSignature()){this.setState({eventEntryMode:'create',roomError:'Your starting plan or setup details changed. Review the event setup again before creating it.'});return;}this.setState({roomEnableWeekly:true,roomEnableAllianceAccess:true,roomEnableRegistration:true},()=>this.createSharedRoom());}
+ async createWeeklyEvent(){if(this.state.setupSunday!==this.planningSunday()){this.setState({eventEntryMode:'home',roomError:'The week changed. Start setup again.'});return;}if(this.state.roomBusy)return;if(this.roomSession){this.setState({roomError:'Return to your private draft before setting up a separate event.'});return;}if(this.state.eventEntryMode!=='review'||this.state.eventSetupSignature!==this.eventSetupSignature()){this.setState({eventEntryMode:'create',roomError:'Your starting plan or setup details changed. Review the event setup again before creating it.'});return;}this.setState({roomEnableWeekly:true,roomEnableAllianceAccess:true,roomEnableRegistration:true},()=>this.createSharedRoom());}
  async setEventListing(listed){if(!this.state.roomData||this.state.roomData.access.role!=='coordinator')return;if(this.collaborationDraft||this.roomSending||roomDiff(this.roomBaseline,this.planSnapshot()).length){this.setState({roomError:'Finish syncing map changes before updating event visibility.'});return;}try{const data=await this.roomRequest('/api/settings','PATCH',{name:this.state.roomData.room.name,features:{...this.state.roomData.room.features,eventListed:listed}});this.roomBaseline=roomClone(data.plan);this.applyRoomState(data);this.setState({message:listed?'Event listed on the server home page. Access codes remain private.':'Event hidden from the public server home page.'});}catch(e){this.setState({roomError:e.message});}}
  renderEventContext(){const s=this.state,d=s.roomData,role=d?(d.access.role==='coordinator'?'Coordinator · all alliances':d.access.alliance?d.access.alliance+' · '+d.access.role:d.access.role):'Private working copy',status=s.roomBusy?'Connecting to shared event…':d?d.instance.closed?'Closed event · read-only':d.instance.archived?'Archived event · read-only':this.roomConflict?'Shared changes need review':s.roomSync==='Synced'?'Shared changes saved':s.roomSync||'Connecting…':'Only saved on this device';return h('section',{className:'event-context','aria-label':'Current planning context'},h('div',null,h('strong',null,'Server '+this.eventServer()+' / '+(d?(d.room.features.weekly?'SvS · '+this.eventDateRange():'Shared plan · '+d.room.name):'Local draft')),h('span',null,role+' · '+status)),h('div',{className:'btnrow'},btn(d?'View event':'Share this draft',()=>d?this.openTools('event'):this.openEventHome(true)),btn('Server home / switch event',()=>this.openEventHome())));}
  renderEventOverview(){const d=this.state.roomData;if(!d)return h('div',{className:'detail'},h('h3',null,'Local draft'),h('p',null,'This plan exists only on this device. Other alliance leaders cannot see your changes.'),btn('Create or join a weekly event',()=>this.openEventHome(),'widebutton primary'));const s=this.state,c=d.collaboration,pending=c?.proposals?.filter(p=>p.status==='pending').length||0,scope=d.access.alliance,all=s.homes.concat(s.pool).filter(q=>!scope||roomTag(q.alliance)===roomTag(scope));return h('div',null,h('section',{className:'detail'},h('h3',null,'Server '+this.eventServer()+' · '+this.eventDateRange()),h('h2',null,d.room.name),h('p',null,d.access.role==='coordinator'?'You manage this event and can edit all alliances.':'Working as '+(scope||d.access.role)+'. '+(d.access.role==='officer'?'Edit your alliance; propose changes to others.':'Your access is read-only for map planning.')),h('p',{className:'hint'},d.instance.archived?'You are viewing an archived week.':d.instance.closed?'This event is closed.':s.roomSync==='Synced'?'Your plan changes are saved to the shared event.':s.roomSync||'Connecting…'),s.roomError?h('p',{className:'room-error',role:'alert'},s.roomError):null),h('section',{className:'detail'},h('h3',null,'Your next steps'),btn('Alliance zones · define territory',()=>this.openTools('regions'),'widebutton'),btn('Roster · '+all.length+' players',()=>this.setState({panelKind:null,regionRosterView:'players',mobilePanel:'controls'}),'widebutton'),btn('Registration links & access codes',()=>this.openSharedRooms(),'widebutton'),btn('Deployment · place alliance HQs',()=>this.openDeploymentWorkspace(),'widebutton'),btn('Participants & proposals · '+pending+' pending',()=>this.openTools('collaboration'),'widebutton')),h('section',{className:'detail'},h('h3',null,'Sharing this event'),h('p',{className:'hint'},'Members use registration links. Alliance leaders use their officer code or access link. Never share the coordinator code.'),btn('Copy server home link',()=>this.copyGameText(location.origin+location.pathname+'?server='+this.eventServer(),'Server home link'),'widebutton'),d.access.role==='coordinator'&&!d.instance.archived&&!d.instance.closed?h('label',{className:'session-permission'},h('input',{type:'checkbox',checked:!!d.room.features.eventListed,disabled:!d.room.features.weekly,onChange:e=>this.setEventListing(e.target.checked)}),'List this weekly event on the server home page (name and dates only)'):null,!d.room.features.weekly?h('p',{className:'hint'},'This is a continuous shared plan. It still opens by access code. Enable weekly rollover in Event settings before listing it as a weekly event; previous responses remain in their archived week.'):null,btn('Event settings, access & history',()=>this.openSharedRooms(),'widebutton'),btn('Return to private local draft',()=>this.leaveSharedRoom(),'widebutton')));}
  openDeploymentWorkspace(){this.setState({regionRosterView:'players'});if(!this.quickDeployRegion()){const r=this.state.regions.find(r=>roomTag(r.ownerAlliance||r.name)===roomTag(this.state.roomData?.access.alliance||this.state.addAlliance))||this.state.regions[0];if(r)this.focusRegion(r.id);}this.openTools('deployment');}
- beginEventSetup(copyDraft=false){if(this.roomSession){this.setState({roomError:'You already have a shared plan open. Return to your private draft before setting up a separate event.'});return;}const server=copyDraft?this.eventServer():this.state.eventDirectoryServer||this.eventServer();this.setState({eventEntryMode:'create',eventEntryTarget:null,eventStartMode:copyDraft?'copy':'fresh',eventCreateListed:false,eventSetupAcknowledged:false,eventSetupSignature:null,roomName:'Server '+server+' SvS · '+this.eventDateRange(),roomError:null});}
- eventStartingPlan(){if(this.state.eventStartMode==='copy')return this.planSnapshot();return {homes:[],pool:[],regions:[],outer:OUTER.map(p=>p.slice()),inner:INNER.map(p=>p.slice()),excludedCells:[],anchorId:null,serverNumber:this.state.eventDirectoryServer||this.eventServer()};}
+ beginEventSetup(copyDraft=false){this.setState({importedPlan:null,setupSunday:this.planningSunday()});if(this.roomSession){this.setState({roomError:'You already have a shared plan open. Return to your private draft before setting up a separate event.'});return;}const server=copyDraft?this.eventServer():this.state.eventDirectoryServer||this.eventServer();this.setState({eventEntryMode:'create',eventEntryTarget:null,eventStartMode:copyDraft?'copy':'fresh',eventCreateListed:false,eventSetupAcknowledged:false,eventSetupSignature:null,roomName:'Server '+server+' SvS · '+this.eventDateRange(),roomError:null});}
+ eventStartingPlan(){if(this.state.eventStartMode==='import')return {...this.state.importedPlan,serverNumber:this.state.eventDirectoryServer||this.eventServer()};if(this.state.eventStartMode==='copy')return this.planSnapshot();return {homes:[],pool:[],regions:[],outer:OUTER.map(p=>p.slice()),inner:INNER.map(p=>p.slice()),excludedCells:[],anchorId:null,serverNumber:this.state.eventDirectoryServer||this.eventServer()};}
  eventSetupSignature(){return JSON.stringify({server:this.state.eventDirectoryServer||this.eventServer(),startMode:this.state.eventStartMode==='copy'?'copy':'fresh',plan:this.eventStartingPlan(),name:String(this.state.roomName||'').trim(),listed:!!this.state.eventCreateListed});}
  reviewWeeklyEvent(){if(this.state.eventEntryMode!=='create'||this.roomSession||this.state.roomBusy)return;if(!String(this.state.roomName||'').trim()){this.setState({roomError:'Enter a name for this new event.'});return;}if(this.state.eventDirectoryBusy){this.setState({roomError:'Wait for the existing-event list to finish loading.'});return;}if(this.state.eventDirectory?.length&&!this.state.eventSetupAcknowledged){this.setState({roomError:'There are already shared events for this week. Confirm that you intend to create a separate event, or join one instead.'});return;}this.setState({eventEntryMode:'review',eventSetupSignature:this.eventSetupSignature(),roomError:null});}
- renderEventSource(){const s=this.state,copy=s.eventStartMode==='copy',players=s.homes.length+s.pool.length,zones=s.regions.length,choosing=s.eventEntryMode==='create';return h('section',{className:'event-source','aria-label':'Starting plan'},h('h2',null,'Starting plan'),choosing?h('fieldset',{className:'event-start-options'},h('legend',null,'Choose how this event starts'),[['fresh','Start fresh','Standard map with no players, alliance zones or custom blocked cells.'],['copy','Copy my private draft',zones+' alliance '+(zones===1?'zone':'zones')+' · '+players+' '+(players===1?'player':'players')+' from Server '+this.eventServer()]].map(([value,label,description])=>h('label',{key:value,className:'event-start-option'},h('input',{type:'radio',name:'event-start-mode',value,checked:value===(copy?'copy':'fresh'),onChange:()=>this.setState({eventStartMode:value,eventSetupSignature:null,roomError:null})}),h('span',null,h('strong',null,label),h('small',null,description))))):h('p',null,copy?'Copy of your private draft · Server '+this.eventServer():'Start fresh · empty event'),copy&&!choosing?h('ul',null,h('li',null,zones+' alliance '+(zones===1?'zone':'zones')),h('li',null,players+' '+(players===1?'player':'players')+' · '+s.homes.length+' placed / '+s.pool.length+' waiting')):!choosing?h('p',null,'Standard map · 0 players · 0 alliance zones · No custom blocked cells.'):null,h('p',{className:'event-help'},'Your private draft stays on this device unchanged. Existing shared plans are not changed.'));}
- listedEventTitle(event){const name=String(event.name||'').trim(),range=this.eventDateRange(event.week),auto=/^(Server \d+ SvS) · \d{1,2} [A-Za-z]+ \d{4} – \d{1,2} [A-Za-z]+ \d{4}$/.exec(name);return auto?auto[1]+' · '+range:range+' · '+name;} renderEventHome(){
+ renderEventSource(){const s=this.state;if(s.eventStartMode==='import')return h('section',{className:'event-source'},h('h2',null,s.importedSource),h('p',null,(s.importedPlan.homes.length+s.importedPlan.pool.length)+' players · '+s.importedPlan.regions.length+' zones · Original unchanged'));const copy=s.eventStartMode==='copy',players=s.homes.length+s.pool.length,zones=s.regions.length,choosing=s.eventEntryMode==='create';return h('section',{className:'event-source','aria-label':'Starting plan'},h('h2',null,'Starting plan'),choosing?h('fieldset',{className:'event-start-options'},h('legend',null,'Choose how this event starts'),[['fresh','Start fresh','Standard map with no players, alliance zones or custom blocked cells.'],['copy','Copy my private draft',zones+' alliance '+(zones===1?'zone':'zones')+' · '+players+' '+(players===1?'player':'players')+' from Server '+this.eventServer()]].map(([value,label,description])=>h('label',{key:value,className:'event-start-option'},h('input',{type:'radio',name:'event-start-mode',value,checked:value===(copy?'copy':'fresh'),onChange:()=>this.setState({eventStartMode:value,eventSetupSignature:null,roomError:null})}),h('span',null,h('strong',null,label),h('small',null,description))))):h('p',null,copy?'Copy of your private draft · Server '+this.eventServer():'Start fresh · empty event'),copy&&!choosing?h('ul',null,h('li',null,zones+' alliance '+(zones===1?'zone':'zones')),h('li',null,players+' '+(players===1?'player':'players')+' · '+s.homes.length+' placed / '+s.pool.length+' waiting')):!choosing?h('p',null,'Standard map · 0 players · 0 alliance zones · No custom blocked cells.'):null,h('p',{className:'event-help'},'Your private draft stays on this device unchanged. Existing shared plans are not changed.'));}
+ listedEventTitle(event){const name=String(event.name||'').trim(),range=this.eventDateRange(event.week),auto=/^(Server \d+ SvS) · \d{1,2} [A-Za-z]+ \d{4} – \d{1,2} [A-Za-z]+ \d{4}$/.exec(name);return auto?auto[1]+' · '+range:range+' · '+name;}
+ planningSunday(){
+  const now=new Date(Date.now()-7200000);
+  now.setUTCDate(now.getUTCDate()-now.getUTCDay());
+  return now.toISOString().slice(0,10);
+ }
+ async readPastPlan(week){
+  const code=this.archiveCode;
+  this.setState({roomBusy:true,roomError:null});
+  try{
+   if(!week){
+    const input=this.archiveInput.value.trim();
+    this.archiveCode=input.includes('#')?new URLSearchParams(new URL(input).hash.slice(1)).get('room'):input;
+    if(!this.archiveCode)throw Error('Enter an organiser code or link.');
+    const info=await this.roomRequest('/api/state','GET',undefined,this.archiveCode);
+    if(info.access.role!=='coordinator')throw Error('Use the organiser code to copy a past plan.');
+    const list=await this.roomRequest('/api/archives','GET',undefined,this.archiveCode);
+    this.setState({pastWeeks:list.instances.filter(a=>a.archived_at).map(a=>a.week_key).sort().reverse()});
+   }else{
+    const info=await this.roomRequest('/api/state?week='+encodeURIComponent(week),'GET',undefined,code);
+    if(info.access.role!=='coordinator'||info.instance.week!==week||!info.instance.archived)throw Error('This archived plan is unavailable.');
+    const plan=this.planSnapshot(info.plan);
+    this.archiveCode=null;
+    this.setState({pastWeeks:null,showPast:false},()=>this.prepareStart(plan,this.eventDateRange(week)));
+   }
+  }catch(e){this.setState({roomError:e.message});}
+  finally{this.setState({roomBusy:false});}
+ }
+ prepareStart(plan,source){
+  const s=this.state,week=s.selectedSunday||this.planningSunday(),server=s.eventDirectoryServer||this.eventServer();
+  if(week<this.planningSunday()){this.setState({selectedSunday:null,roomError:'The week has changed. Choose your starting plan again.'});return;}
+  if(week!==this.planningSunday()){
+   const key='lz-start:'+server+':'+week;
+   try{
+    if(localStorage.getItem(key)&&!confirm('Replace the saved starting plan for this week?'))return;
+    localStorage.setItem(key,JSON.stringify({plan,source}));
+    this.setState({roomError:null,savedWeek:week});
+   }catch(e){this.setState({roomError:'Could not save this plan on this device.'});}
+   return;
+  }
+  this.beginEventSetup(false);
+  this.setState({setupSunday:week,importedPlan:plan,importedSource:source,eventStartMode:plan?'import':'fresh'});
+ }
+ renderStartPanel(){
+  const s=this.state,d=s.roomData,today=this.planningSunday(),week=s.selectedSunday>today?s.selectedSunday:today;
+  const future=week!==today,server=s.eventDirectoryServer||this.eventServer(),join=s.startTab==='join'||!!s.eventEntryTarget;
+  const busy=s.roomBusy,close=()=>this.setState({eventHomeOpen:false});
+  const change=next=>{this.archiveCode=null;this.setState({roomError:null,eventEntryTarget:null,pastWeeks:null,showPast:false,savedWeek:null,...next});};
+  const shift=n=>change({selectedSunday:new Date(Date.parse(week)+n*604800000).toISOString().slice(0,10)});
+  const tab=(label,isJoin)=>h('button',{
+   id:isJoin?'lz-join':'lz-host',role:'tab',disabled:busy,'aria-selected':join===isJoin,
+   'aria-controls':'lz-options',tabIndex:join===isJoin?0:-1,
+   onClick:()=>{if(join!==isJoin)change({startTab:isJoin?'join':'host'});},
+   onKeyDown:e=>{
+    if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+    e.preventDefault();
+    const next=e.key==='Home'?false:e.key==='End'?true:!isJoin;
+    const target=e.currentTarget.parentElement.children[next?1:0];
+    target.click();target.focus();
+   }
+  },label);
+  const row=(label,action)=>btn(label,action,'lz-action',busy);
+  let saved;
+  try{saved=JSON.parse(localStorage.getItem('lz-start:'+server+':'+week));}catch(_){}
+  const hasDraft=s.homes.length||s.pool.length||s.regions.length||s.excludedCells?.length;
+  const directory=h('details',{className:'lz-list'},h('summary',null,'Browse listed plans'),
+   future?h('p',null,'Listings become available when this week starts.'):
+   s.eventDirectoryBusy?h('p',null,'Loading…'):s.eventDirectoryError?h('p',null,s.eventDirectoryError):
+   s.eventDirectory?.length?h('div',null,h('p',null,'A code is required to open each plan.'),s.eventDirectory.map(e=>h('button',{key:e.id,className:'lz-action',disabled:busy,onClick:()=>d?.room.id===e.id?close():change({eventEntryTarget:e,eventEntryMode:'join',startTab:'join'})},e.name))):h('p',null,'No listed plans for this server. You can still use a code.'));
+  return h('dialog',{className:'event-home lz-start','aria-labelledby':'lz-heading',ref:el=>{if(el&&!el.open)el.showModal();},onCancel:e=>{e.preventDefault();if(!busy)close();},onKeyDown:e=>e.stopPropagation()},
+   h('h1',{id:'lz-heading'},'Last Z SVS Planner'),
+   h('div',{className:'lz-week'},future?h('button',{'aria-label':'Previous week',disabled:busy,onClick:()=>shift(-1)},'←'):h('span'),
+    h('div',{'aria-live':'polite'},h('small',null,future?'Future planning week':'Current planning week'),this.eventDateRange(week)),
+    h('button',{'aria-label':'Next week',disabled:busy,onClick:()=>shift(1)},'→')),
+   future?btn('Back to this week',()=>change({selectedSunday:null}),'event-text-button',busy):null,
+   h('div',{className:'lz-tabs',role:'tablist','aria-label':'Plan access'},tab('Host new plan',false),tab('Join existing plan',true)),
+   h('div',{className:'lz-panel',id:'lz-options',role:'tabpanel','aria-labelledby':join?'lz-join':'lz-host',key:join?'join':'host'},
+    join?h('div',null,
+     h('form',{onSubmit:e=>{e.preventDefault();this.setState({eventEntryMode:'join'},()=>this.openEventWithCode());}},
+      s.eventEntryTarget?h('p',null,s.eventEntryTarget.name,' ',h('button',{type:'button',className:'event-text-button',disabled:busy,onClick:()=>change({})},'Clear selection')):null,
+      h('label',null,'Access code or plan link',h('input',{type:'password',className:'field',autoComplete:'off',value:s.roomJoinCode||'',onChange:e=>this.setState({roomJoinCode:e.target.value,roomError:null})})),
+      h('button',{className:'widebutton primary',disabled:busy},'Open plan')),
+     directory,h('a',{className:'registration-entry',href:'./register/'},'Register availability')):
+    d?h('p',null,'Return to your private draft from the event overview before hosting another plan.'):
+    h('div',null,
+     future?h('p',null,'Save a starting plan on this device. Open it here when the week begins to host it.'):null,
+     saved?h('div',null,future?h('p',{role:'status'},'Saved on this device · '+saved.source):row('Review saved plan · '+saved.source,()=>this.prepareStart(saved.plan,saved.source))):null,
+     row(future?'Save a blank plan':'Start fresh',()=>this.prepareStart(null,'Blank map')),
+     row('Copy a past plan',()=>change({showPast:!s.showPast})),
+     s.showPast?h('div',{className:'lz-past'},s.pastWeeks?s.pastWeeks.length?s.pastWeeks.map(w=>h('button',{className:'smallbutton',key:w,disabled:busy,onClick:()=>this.readPastPlan(w)},this.eventDateRange(w))):h('p',null,'No archived weeks for this plan.'):
+      h('form',{onSubmit:e=>{e.preventDefault();this.readPastPlan();}},h('label',null,'Past plan’s organiser code or link',h('input',{required:true,type:'password',className:'field',autoComplete:'off',ref:el=>this.archiveInput=el})),h('button',{className:'smallbutton',disabled:busy},'Find past weeks'))):null,
+     future?(hasDraft?row('Save a copy of my draft',()=>this.prepareStart(this.planSnapshot(),'Private draft')):null):row(hasDraft?'Continue private draft':'Start a private draft',close)),
+    busy?h('p',{role:'status'},'Connecting…'):null,
+    s.roomError?h('p',{className:'room-error',role:'alert'},s.roomError):null),
+   d?row('Return to '+d.room.name,close):null,
+   h('details',{className:'lz-server'},h('summary',null,'Server '+server+' · Change'),
+    h('form',{onSubmit:e=>{e.preventDefault();change({});this.chooseEventServer();}},h('input',{'aria-label':'Server number',type:'number',min:1,max:999999,required:true,className:'field',value:s.eventServerInput??server,onChange:e=>this.setState({eventServerInput:e.target.value})}),h('button',{className:'smallbutton',disabled:busy},'Apply'))));
+ }
+ renderEventHome(){
   const s=this.state;if(!s.eventHomeOpen)return null;
   const d=s.roomData,server=s.eventDirectoryServer||this.eventServer(),mode=s.eventEntryMode||'home',setup=mode==='create'||mode==='review',target=s.eventEntryTarget,events=s.eventDirectory||[];
-  const backToJoin=()=>this.setState({eventEntryMode:'home',eventEntryTarget:null,roomError:null});
-  const joinForm=()=>h('form',{className:'event-home-form',onSubmit:e=>{e.preventDefault();this.openEventWithCode();}},h('h2',null,target?'Open '+this.listedEventTitle(target):'Have an alliance access code?'),h('p',null,'Enter the code or plan link your alliance leader or organiser sent you.'),h('label',null,'Access code or plan link',h('input',{className:'field',type:'password',autoComplete:'off',value:s.roomJoinCode,onChange:e=>this.setState({roomJoinCode:e.target.value,roomError:null})})),h('button',{type:'submit',className:'widebutton primary',disabled:s.roomBusy},s.roomBusy?'Opening shared plan…':'Open shared plan'),h('p',{className:'event-help'},'Need a plan code? Ask your alliance leader.'),h('p',{className:'event-help'},'Confirming availability? ',h('a',{href:'./register/',className:'registration-entry'},'Open member registration'),' with your registration code.'),target?h('button',{type:'button',className:'event-text-button',onClick:backToJoin},'Choose a different plan'):null);
+  const backToJoin=()=>this.setState({startTab:'join',eventEntryMode:'home',eventEntryTarget:null,roomError:null});
+  if(!setup)return this.renderStartPanel();
   return h('dialog',{className:'event-home'+(setup?' event-home-setup':''),'aria-labelledby':'event-home-title',ref:el=>{if(el&&!el.open)el.showModal();},onCancel:e=>{e.preventDefault();if(!s.roomBusy){if(setup)backToJoin();else this.setState({eventHomeOpen:false});}},onKeyDown:e=>e.stopPropagation()},
    h('div',{className:'event-home-brand'},'Last Z SVS Planner'),
    h('h1',{id:'event-home-title'},setup?(mode==='review'?'Review your new shared event':'Set up a shared SvS event'):'Join your alliance’s plan'),
    h('p',{className:'event-home-subtitle'},'Server '+server+' · '+(setup?'New event for ':'Planning week: ')+this.eventDateRange()),
-   !setup?h('p',null,'Divide the map into alliance zones, add players, place HQs and export in-game coordinates.'):null,setup?h('p',{className:'event-help'},'For the organiser coordinating alliance leaders. This creates a separate shared event; it does not join an existing plan.'):
-    h('details',{className:'event-change-server'},h('summary',null,'Change server'),h('p',{className:'event-help'},'Browse another server. Your existing private draft will not be relabelled.'),h('div',{className:'event-server-choice'},h('label',null,'Server number',h('input',{className:'field',type:'number',min:1,max:999999,value:s.eventServerInput||String(server),onChange:e=>this.setState({eventServerInput:e.target.value})})),btn('Browse this server',()=>this.chooseEventServer(),'smallbutton',s.roomBusy))),
+h('p',{className:'event-help'},'For the organiser coordinating alliance leaders. This creates a separate shared event; it does not join an existing plan.'),
    s.roomBusy?h('p',{role:'status'},'Connecting to shared plan…'):null,
    s.roomError?h('p',{className:'room-error',role:'alert'},s.roomError):null,
    !setup&&s.eventDirectoryError?h('p',{className:'room-error',role:'alert'},s.eventDirectoryError):null,
-   setup?h('div',null,
+   h('div',null,
     events.length?h('section',{className:'event-existing-warning'},h('h2',null,'Shared events already exist this week'),h('ul',null,events.map(event=>h('li',{key:event.id},this.listedEventTitle(event)))),h('p',null,'If you were invited to take part, join the existing plan instead.'),btn('Join an existing plan',backToJoin,'smallbutton')):h('p',{className:'event-help'},'An existing event may be unlisted. Check with the other alliance leaders before creating another.'),
     this.renderEventSource(),
     mode==='create'?h('form',{className:'event-home-form',onSubmit:e=>{e.preventDefault();this.reviewWeeklyEvent();}},
@@ -832,14 +959,8 @@ class Planner extends React.Component{
      h('p',{className:'event-help'},'Listing is optional and starts off. It does not publish the map, roster or access codes; opening the plan still requires a code.'),
      events.length?h('label',{className:'session-permission'},h('input',{type:'checkbox',checked:!!s.eventSetupAcknowledged,onChange:e=>this.setState({eventSetupAcknowledged:e.target.checked,roomError:null})}),'I am setting up a separate event, not joining one listed above.'):null,
      h('button',{type:'submit',className:'widebutton primary',disabled:s.roomBusy||s.eventDirectoryBusy},'Review event setup'),
-     h('button',{type:'button',className:'event-text-button',onClick:backToJoin},'Cancel setup and return to joining')):
-    h('section',{className:'event-home-form'},h('h2',null,s.roomName),h('p',null,s.eventCreateListed?'Public listing: event name and dates only. Access codes, map and roster remain protected.':'Unlisted: leaders will need the access code or invitation link you share.'),h('h2',null,'What happens next'),h('ol',null,h('li',null,'You receive organiser access to the new shared event.'),h('li',null,'Create an officer access code for each alliance and share its plan link.'),h('li',null,'Alliance leaders join this plan and manage their own rosters and deployment.')),btn(s.roomBusy?'Creating new event…':'Create new shared event',()=>this.createWeeklyEvent(),'widebutton primary',s.roomBusy),btn('Edit setup details',()=>this.setState({eventEntryMode:'create',roomError:null}),'smallbutton',s.roomBusy),btn('Cancel setup and return to joining',backToJoin,'event-text-button',s.roomBusy))) :
-   h('div',null,
-    d?h('section',{className:'event-home-current'},h('span',null,'YOU ALREADY HAVE A PLAN OPEN'),h('h2',null,d.room.name),h('p',null,'Server '+this.eventServer()+' · '+(d.access.alliance?d.access.alliance+' · '+d.access.role:d.access.role)+' · '+(s.roomSync||'Connecting')),btn(d.instance.archived?'Return to archived plan':'Return to my shared plan',()=>this.setState({eventHomeOpen:false}),'widebutton primary',s.roomBusy)):null,
-    joinForm(),
-    h('footer',null,btn(d?'Return to my shared plan':s.homes.length||s.pool.length||s.regions.length?'Open my private draft · Server '+this.eventServer():'Explore the planner privately',()=>this.setState({eventHomeOpen:false}),'widebutton draft-entry',s.roomBusy),h('p',null,d?'This returns to the plan identified above.':(s.homes.length+s.pool.length)+' players · '+s.regions.length+' alliance zones · Only saved on this device.')),
-    h('details',{className:'event-home-events'},h('summary',null,'Browse this week’s listed plans'+(events.length?' · '+events.length:'')),s.eventDirectoryBusy?h('p',{role:'status'},'Loading listed plans…'):null,events.map(event=>h('article',{key:event.id},h('h3',null,this.listedEventTitle(event)),h('p',null,'Ask your alliance leader for the plan code.'),btn(d?.room.id===event.id?'Return to this plan':'Use a code for this plan',()=>{if(d?.room.id===event.id)this.setState({eventHomeOpen:false});else this.setState({eventEntryMode:'join',eventEntryTarget:event,roomError:null});},'smallbutton',s.roomBusy))),!s.eventDirectoryBusy&&!s.eventDirectoryError&&!events.length?h('p',null,'No plans are publicly listed. Your alliance may already have an unlisted plan—use its access code above.'):null),
-h('details',{className:'event-organiser-tools'},h('summary',null,'Organising the event?'),h('p',null,'Only the organiser setting up the shared event needs these tools. Invited alliance leaders should use their access code above.'),!d?btn('Set up a separate shared event',()=>this.beginEventSetup(),'smallbutton',s.roomBusy):h('p',{className:'event-help'},'To create a separate event, first return to your private draft from the current event overview.')))
+     h('button',{type:'button',className:'event-text-button',onClick:()=>this.setState({eventEntryMode:'home',startTab:'host',roomError:null})},'Cancel setup')):
+    h('section',{className:'event-home-form'},h('h2',null,s.roomName),h('p',null,s.eventCreateListed?'Public listing: event name and dates only. Access codes, map and roster remain protected.':'Unlisted: leaders will need the access code or invitation link you share.'),h('h2',null,'What happens next'),h('ol',null,h('li',null,'You receive organiser access to the new shared event.'),h('li',null,'Create an officer access code for each alliance and share its plan link.'),h('li',null,'Alliance leaders join this plan and manage their own rosters and deployment.')),btn(s.roomBusy?'Creating new event…':'Create new shared event',()=>this.createWeeklyEvent(),'widebutton primary',s.roomBusy),btn('Edit setup details',()=>this.setState({eventEntryMode:'create',roomError:null}),'smallbutton',s.roomBusy),btn('Cancel setup',()=>this.setState({eventEntryMode:'home',startTab:'host',roomError:null}),'event-text-button',s.roomBusy)))
   );
  }
 

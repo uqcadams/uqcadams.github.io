@@ -837,8 +837,11 @@ class Planner extends React.Component{
  beginEventSetup(copyDraft=false){this.setState({importedPlan:null,setupSunday:this.planningSunday()});if(this.roomSession){this.setState({roomError:'You already have a shared plan open. Return to your private draft before setting up a separate event.'});return;}const server=copyDraft?this.eventServer():this.state.eventDirectoryServer||this.eventServer();this.setState({eventEntryMode:'create',eventEntryTarget:null,eventStartMode:copyDraft?'copy':'fresh',eventCreateListed:false,eventSetupAcknowledged:false,eventSetupSignature:null,roomName:'Server '+server+' SvS · '+this.eventDateRange(),roomError:null});}
  eventStartingPlan(){if(this.state.eventStartMode==='import')return {...this.state.importedPlan,serverNumber:this.state.eventDirectoryServer||this.eventServer()};if(this.state.eventStartMode==='copy')return this.planSnapshot();return {homes:[],pool:[],regions:[],outer:OUTER.map(p=>p.slice()),inner:INNER.map(p=>p.slice()),excludedCells:[],anchorId:null,serverNumber:this.state.eventDirectoryServer||this.eventServer()};}
  eventSetupSignature(){return JSON.stringify({server:this.state.eventDirectoryServer||this.eventServer(),startMode:this.state.eventStartMode==='copy'?'copy':'fresh',plan:this.eventStartingPlan(),name:String(this.state.roomName||'').trim(),listed:!!this.state.eventCreateListed});}
- reviewWeeklyEvent(){if(this.state.eventEntryMode!=='create'||this.roomSession||this.state.roomBusy)return;if(!String(this.state.roomName||'').trim()){this.setState({roomError:'Enter a name for this new event.'});return;}if(this.state.eventDirectoryBusy){this.setState({roomError:'Wait for the existing-event list to finish loading.'});return;}if(this.state.eventDirectory?.length&&!this.state.eventSetupAcknowledged){this.setState({roomError:'There are already shared events for this week. Confirm that you intend to create a separate event, or join one instead.'});return;}this.setState({eventEntryMode:'review',eventSetupSignature:this.eventSetupSignature(),roomError:null});}
+ reviewWeeklyEvent(){if(this.state.eventEntryMode!=='create'||this.roomSession||this.state.roomBusy)return;if(!String(this.state.roomName||'').trim()){this.setState({roomError:'Enter a name for this new event.'});return;}if(this.state.eventDirectoryBusy){this.setState({roomError:'Wait for the existing-event list to finish loading.'});return;}if(this.listedPlansForWeek().length&&!this.state.eventSetupAcknowledged){this.setState({roomError:'There are already shared events for this week. Confirm that you intend to create a separate event, or join one instead.'});return;}this.setState({eventEntryMode:'review',eventSetupSignature:this.eventSetupSignature(),roomError:null});}
  renderEventSource(){const s=this.state;if(s.eventStartMode==='import')return h('section',{className:'event-source'},h('h2',null,s.importedSource),h('p',null,(s.importedPlan.homes.length+s.importedPlan.pool.length)+' players · '+s.importedPlan.regions.length+' zones · Original unchanged'));const copy=s.eventStartMode==='copy',players=s.homes.length+s.pool.length,zones=s.regions.length,choosing=s.eventEntryMode==='create';return h('section',{className:'event-source','aria-label':'Starting plan'},h('h2',null,'Starting plan'),choosing?h('fieldset',{className:'event-start-options'},h('legend',null,'Choose how this event starts'),[['fresh','Start fresh','Standard map with no players, alliance zones or custom blocked cells.'],['copy','Copy my private draft',zones+' alliance '+(zones===1?'zone':'zones')+' · '+players+' '+(players===1?'player':'players')+' from Server '+this.eventServer()]].map(([value,label,description])=>h('label',{key:value,className:'event-start-option'},h('input',{type:'radio',name:'event-start-mode',value,checked:value===(copy?'copy':'fresh'),onChange:()=>this.setState({eventStartMode:value,eventSetupSignature:null,roomError:null})}),h('span',null,h('strong',null,label),h('small',null,description))))):h('p',null,copy?'Copy of your private draft · Server '+this.eventServer():'Start fresh · empty event'),copy&&!choosing?h('ul',null,h('li',null,zones+' alliance '+(zones===1?'zone':'zones')),h('li',null,players+' '+(players===1?'player':'players')+' · '+s.homes.length+' placed / '+s.pool.length+' waiting')):!choosing?h('p',null,'Standard map · 0 players · 0 alliance zones · No custom blocked cells.'):null,h('p',{className:'event-help'},'Your private draft stays on this device unchanged. Existing shared plans are not changed.'));}
+ listedPlansForWeek(week=this.planningSunday()){
+  return (this.state.eventDirectory||[]).filter(event=>event.week===week);
+ }
  listedEventTitle(event){const name=String(event.name||'').trim(),range=this.eventDateRange(event.week),auto=/^(Server \d+ SvS) · \d{1,2} [A-Za-z]+ \d{4} – \d{1,2} [A-Za-z]+ \d{4}$/.exec(name);return auto?auto[1]+' · '+range:range+' · '+name;}
  planningSunday(){
   const now=new Date(Date.now()-7200000);
@@ -904,10 +907,11 @@ class Planner extends React.Component{
   let saved;
   try{saved=JSON.parse(localStorage.getItem('lz-start:'+server+':'+week));}catch(_){}
   const hasDraft=s.homes.length||s.pool.length||s.regions.length||s.excludedCells?.length;
+  const listed=this.listedPlansForWeek(week);
   const directory=h('details',{className:'lz-list'},h('summary',null,'Browse listed plans'),
    future?h('p',null,'Listings become available when this week starts.'):
    s.eventDirectoryBusy?h('p',null,'Loading…'):s.eventDirectoryError?h('p',null,s.eventDirectoryError):
-   s.eventDirectory?.length?h('div',null,h('p',null,'A code is required to open each plan.'),s.eventDirectory.map(e=>h('button',{key:e.id,className:'lz-action',disabled:busy,onClick:()=>d?.room.id===e.id?close():change({eventEntryTarget:e,eventEntryMode:'join',startTab:'join'})},e.name))):h('p',null,'No listed plans for this server. You can still use a code.'));
+   listed.length?h('div',null,h('p',null,'A code is required to open each plan.'),listed.map(e=>h('button',{key:e.id,className:'lz-action',disabled:busy,onClick:()=>d?.room.id===e.id?close():change({eventEntryTarget:e,eventEntryMode:'join',startTab:'join'})},this.listedEventTitle(e)))):h('p',null,'No plans listed for this server this week. You can still use a code.'));
   return h('dialog',{className:'event-home lz-start','aria-labelledby':'lz-heading',ref:el=>{if(el&&!el.open)el.showModal();},onCancel:e=>{e.preventDefault();if(!busy)close();},onKeyDown:e=>e.stopPropagation()},
    h('h1',{id:'lz-heading'},'Last Z SVS Planner'),
    h('div',{className:'lz-week'},future?h('button',{'aria-label':'Previous week',disabled:busy,onClick:()=>shift(-1)},'←'):h('span'),
@@ -918,7 +922,7 @@ class Planner extends React.Component{
    h('div',{className:'lz-panel',id:'lz-options',role:'tabpanel','aria-labelledby':join?'lz-join':'lz-host',key:join?'join':'host'},
     join?h('div',null,
      h('form',{onSubmit:e=>{e.preventDefault();this.setState({eventEntryMode:'join'},()=>this.openEventWithCode());}},
-      s.eventEntryTarget?h('p',null,s.eventEntryTarget.name,' ',h('button',{type:'button',className:'event-text-button',disabled:busy,onClick:()=>change({})},'Clear selection')):null,
+      s.eventEntryTarget?h('p',null,this.listedEventTitle(s.eventEntryTarget),' ',h('button',{type:'button',className:'event-text-button',disabled:busy,onClick:()=>change({})},'Clear selection')):null,
       h('label',null,'Access code or plan link',h('input',{type:'password',className:'field',autoComplete:'off',value:s.roomJoinCode||'',onChange:e=>this.setState({roomJoinCode:e.target.value,roomError:null})})),
       h('button',{className:'widebutton primary',disabled:busy},'Open plan')),
      directory,h('a',{className:'registration-entry',href:'./register/'},'Register availability')):
@@ -939,7 +943,7 @@ class Planner extends React.Component{
  }
  renderEventHome(){
   const s=this.state;if(!s.eventHomeOpen)return null;
-  const d=s.roomData,server=s.eventDirectoryServer||this.eventServer(),mode=s.eventEntryMode||'home',setup=mode==='create'||mode==='review',target=s.eventEntryTarget,events=s.eventDirectory||[];
+  const d=s.roomData,server=s.eventDirectoryServer||this.eventServer(),mode=s.eventEntryMode||'home',setup=mode==='create'||mode==='review',target=s.eventEntryTarget,events=this.listedPlansForWeek();
   const backToJoin=()=>this.setState({startTab:'join',eventEntryMode:'home',eventEntryTarget:null,roomError:null});
   if(!setup)return this.renderStartPanel();
   return h('dialog',{className:'event-home'+(setup?' event-home-setup':''),'aria-labelledby':'event-home-title',ref:el=>{if(el&&!el.open)el.showModal();},onCancel:e=>{e.preventDefault();if(!s.roomBusy){if(setup)backToJoin();else this.setState({eventHomeOpen:false});}},onKeyDown:e=>e.stopPropagation()},
@@ -951,7 +955,7 @@ h('p',{className:'event-help'},'For the organiser coordinating alliance leaders.
    s.roomError?h('p',{className:'room-error',role:'alert'},s.roomError):null,
    !setup&&s.eventDirectoryError?h('p',{className:'room-error',role:'alert'},s.eventDirectoryError):null,
    h('div',null,
-    events.length?h('section',{className:'event-existing-warning'},h('h2',null,'Shared events already exist this week'),h('ul',null,events.map(event=>h('li',{key:event.id},this.listedEventTitle(event)))),h('p',null,'If you were invited to take part, join the existing plan instead.'),btn('Join an existing plan',backToJoin,'smallbutton')):h('p',{className:'event-help'},'An existing event may be unlisted. Check with the other alliance leaders before creating another.'),
+    events.length?h('section',{className:'event-existing-warning'},h('h2',null,events.length===1?'A shared plan is listed for this week':'Shared plans are listed for this week'),h('ul',null,events.map(event=>h('li',{key:event.id},this.listedEventTitle(event)))),h('p',null,'If you were invited to take part, join the existing plan instead.'),btn('Join an existing plan',backToJoin,'smallbutton')):h('p',{className:'event-help'},'An existing event may be unlisted. Check with the other alliance leaders before creating another.'),
     this.renderEventSource(),
     mode==='create'?h('form',{className:'event-home-form',onSubmit:e=>{e.preventDefault();this.reviewWeeklyEvent();}},
      fld('New event name',s.roomName,roomName=>this.setState({roomName,roomError:null}),{type:'text'}),

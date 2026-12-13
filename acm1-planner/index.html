@@ -385,9 +385,9 @@ dialog.plan-share{width:min(460px,calc(100vw - 24px));overflow-wrap:anywhere}
 .pr-choice>span:last-child{font-size:22px;color:#93e3cd}.pr-panel .pr-choice:hover strong,.ui-v2 .pr-back:hover{color:#8de3cc}
 .pr-registration{margin-top:7px}.pr-panel .pr-registration summary{color:#bed0df}
 .pr-panel .pr-toggle{justify-content:center;background:#1b3541;color:#96e6d0;border:1px solid #375963;border-radius:8px;padding:10px;font-size:14px;font-weight:600;margin:0 0 10px}
-.pr-panel form,.pr-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:11px 0 2px}
+.pr-panel .pr-toggle[aria-expanded=true]{justify-content:flex-end;color:#adc4d7;background:transparent;border:0;font-size:12px;padding:5px 0;min-height:32px}.pr-panel form,.pr-options{display:grid;grid-template-columns:minmax(0,1fr);gap:12px;padding:11px 0 2px}
 .pr-panel form [role=alert]{color:#ffbf9f;margin:0}.pr-panel form .widebutton.primary{background:#8de3cc;border:0;color:#072923;min-height:41px;overflow-wrap:anywhere;white-space:normal}
-.pr-search{display:flex;align-items:stretch;gap:6px}.pr-search .field{flex:1;margin:0}.pr-search .smallbutton{font-size:12px;white-space:nowrap}
+.pr-panel .pr-entry:has(.pr-frame)+.pr-tools{margin-top:16px;padding-top:14px;border-top:1px solid #2c4051}.pr-search{display:flex;align-items:stretch;gap:6px}.pr-search .field{flex:1;margin:0}.pr-search .smallbutton{font-size:12px;white-space:nowrap}
 .pr-position{margin-top:12px}.pr-position>div{display:flex;gap:4px;margin-top:5px}.pr-position button{flex:1;background:#1a2c3d;border-radius:7px;color:#b4c8dc;font-size:11px;padding:8px 1px}
 .pr-position button strong{display:block;color:#e0f3fc;font-size:15px}.pr-position button[aria-pressed=true]{color:#94eed5;background:#17423f}
 .ui-v2 .pr-panel .roster-list{padding:8px 0;overflow:visible}
@@ -2124,7 +2124,7 @@ if(removed.length)this.requestConfirmation({title:'Remove assigned zones?',messa
   const tab=(key,label,isManual)=>h('button',{type:'button',id:'pr-'+key,role:'tab','aria-selected':manual===isManual,'aria-controls':'pr-entry',tabIndex:manual===isManual?0:-1,onClick:()=>select(isManual),onKeyDown:e=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(e.key)){e.preventDefault();e.stopPropagation();const next=e.key==='Home'?false:e.key==='End'?true:!manual;this.setState({quickAddOpen:next,importOpen:!next,entryError:null},()=>document.getElementById(next?'pr-manual':'pr-import')?.focus());}}},label);
   const pinned=s.rosterAllianceFilter?.startsWith('tag:'),tag=s.addAlliance?.trim()||s.roomData?.access.alliance||'';
   return h('section',{className:'pr-entry'},
-   !empty||!expanded?btn(expanded?'Done adding players':'＋ Add players',()=>expanded?this.setState({quickAddOpen:false,importOpen:false,entryClosed:true,entryError:null}):select(false),'pr-toggle'):null,
+   !empty||!expanded?h('button',{type:'button',className:'pr-toggle','aria-expanded':expanded,onClick:()=>expanded?this.setState({quickAddOpen:false,importOpen:false,entryClosed:true,entryError:null}):select(false)},expanded?'Close entry panel':'＋ Add players'):null,
    expanded?h('div',{className:'pr-frame'},
     h('div',{role:'tablist','aria-label':'Add players'},tab('import','Import players',false),tab('manual','Add manually',true)),
     h('div',{id:'pr-entry',role:'tabpanel','aria-labelledby':manual?'pr-manual':'pr-import'},

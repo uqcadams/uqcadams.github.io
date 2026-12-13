@@ -360,7 +360,7 @@ dialog.plan-share{width:min(460px,calc(100vw - 24px));overflow-wrap:anywhere}
 .zpanel .ux-metrics>*{background:transparent;text-align:left}.zpanel .ux-metrics small{color:#a5b8ca}.zpanel .ux-metrics strong{font-size:21px}
 .zshell .map-tools .map-zones,.zshell .map-tools .coords-toggle:not([aria-label]),.zshell .coordcard,.zshell .map-key,.mode-regions .mode-badge,.mode-regions .feedback:not(.has-message){display:none!important}
 @media(max-width:1000px),(pointer:coarse) and (max-width:1100px){.ui-v2 .zshell .side.left.mobile-show.zhalf{height:50%!important;top:auto!important;bottom:0}.ui-v2 .zshell .zpanel{padding:16px 18px}}
-</style><style>.zassign{display:grid;gap:9px}.zassign label{font-size:13px;color:#c6d6e5}.zassign input{margin-top:7px;width:100%}.zassign [role=alert]{color:#ffc197;font-size:13px}</style><style>.ui-v2 .map-tools .zone-visibility[aria-pressed=true]{background:#17413f;color:#94efd7;border-color:#498c82}.zpanel .zgrowth{margin-top:14px}.zgrowth details{margin-top:10px}.zgrowth input{margin:7px 0 12px}.zpanel .layout-generator details[open]>.formgrid{display:grid;grid-template-columns:1fr}</style></head><body><div id="root"></div><script>/*
+</style><style>.zassign{display:grid;gap:9px}.zassign label{font-size:13px;color:#c6d6e5}.zassign input{margin-top:7px;width:100%}.zassign [role=alert]{color:#ffc197;font-size:13px}</style><style>.ui-v2 .map-tools .zone-visibility[aria-pressed=true]{background:#17413f;color:#94efd7;border-color:#498c82}.zpanel .zgrowth{margin-top:14px}.zgrowth input[type=range]{width:100%;margin:8px 0}.zgrowth input:disabled{opacity:.45}.zgrowth .hint+.hint{margin-top:6px}.zpanel .layout-generator details[open]>.formgrid{display:grid;grid-template-columns:1fr}</style></head><body><div id="root"></div><script>/*
  React v16.0.0
  react.production.min.js
 
@@ -828,7 +828,7 @@ class Planner extends React.Component{
  disconnectRosterSource(){this.rosterLinkEpoch=(this.rosterLinkEpoch||0)+1;this.setState({rosterLink:null,rosterLinkData:null,deploymentPublishingEnabled:false,deploymentPublishStatus:null,rosterSyncError:null,rosterSyncCode:'',quickDeployPreview:null,message:'Roster link disconnected. Imported players and map positions are retained.'},()=>this.persistRosterLink());}
  renderRosterSync(){const s=this.state,d=s.rosterLinkData,link=s.rosterLink,regs=d?.registrations||[],unmatched=s.regions.filter(r=>!s.pool.concat(s.homes).some(q=>rosterKey(q.alliance)===rosterKey(r.name)));return h('section',{className:'detail'},h('h3',null,'Sync roster from room'),h('p',{className:'hint'},'Keep this map’s alliance boundaries and placements. Pull members, availability, terrain preferences, roles and notes from a registration room. New members enter the waiting pool, even if already placed on the source room’s map.'),link?h('div',{className:'room-warning'},h('strong',null,link.name),h('p',{className:'hint'},'Week '+link.week+' · '+regs.length+' responses · '+regs.filter(r=>r.status==='available').length+' available'),h('p',{className:'hint'},s.rosterSyncedAt?'Last refreshed '+new Date(s.rosterSyncedAt).toLocaleTimeString():'Refreshing saved link…'),h('div',{className:'btnrow'},btn('Sync now',()=>this.syncRosterSource(link.code),'smallbutton',s.rosterSyncBusy),btn('Disconnect',()=>this.disconnectRosterSource(),'smallbutton',s.rosterSyncBusy))):null,s.rosterSyncError?h('p',{className:'room-warning',role:'alert'},s.rosterSyncError):null,fld(link?'Connect a different room':'Registration code or link',s.rosterSyncCode||'',v=>this.setState({rosterSyncCode:v}),{type:'text',placeholder:'ACM1-OCT31'}),btn(link?'Connect room':'Sync roster to this map',()=>this.syncRosterSource(),'widebutton primary',s.rosterSyncBusy||!s.rosterSyncCode?.trim()),this.roomSession?btn('Use this shared room’s roster',()=>this.syncRosterSource(this.roomSession.code),'widebutton',s.rosterSyncBusy):null,btn('Open Rooms admin',()=>window.open('https://uqcadams.github.io/acm1-planner/admin/','_blank','noopener'),'widebutton'),h('p',{className:'hint'},'The source room is read-only from this link. Deployments stay on this map. Availability refreshes every 15 seconds while this tab is visible. Disconnecting keeps the imported roster.'),link?h('div',null,this.renderDeploymentPublishing(),h('h3',null,'Deploy by alliance'),h('p',{className:'hint'},'Name each boundary to match its roster alliance, then double-click the boundary and choose Preview deployment. Registration filters use the selected APOC hours and respect Mud / Grass preferences.'),unmatched.length?h('p',{className:'room-warning'},'No matching members for: '+unmatched.map(r=>r.name).join(', ')+'. Check the boundary labels.'):null,btn('Alliance boundaries',()=>this.openTools('regions'),'widebutton'),h('details',{className:'disclosure'},h('summary',null,'Member responses · '+regs.length),s.homes.concat(s.pool).filter(q=>regs.some(r=>r.memberId===q.id)).map(q=>{const r=regs.find(r=>r.memberId===q.id);return h('div',{className:'room-code-row',key:q.id},h('strong',null,q.name+' · '+q.alliance),h('small',null,r.status+' · '+r.placement+' · '+(r.role||'flexible')),h('small',null,(r.windows||[]).map(roomWindowLabel).join(', ')||'No hours supplied'),r.notes?h('p',{className:'hint'},r.notes):null);}))):null);}
 
- setState(update,callback){const bypass=!!this.roomApplying;return super.setState((state,props)=>{let patch=typeof update==='function'?update(state,props):update;if(!patch)return patch;if(patch.regions&&patch.regions!==state.regions){try{patch={...patch,regions:this.reflowReservedRegions(patch.regions)};}catch(error){return {message:error.message,regionDrawError:error.message};}}if(this.roomSession&&!bypass&&[...ROOM_COLLECTIONS,...ROOM_SETTINGS].some(k=>k in patch&&patch[k]!==state[k])){const access=Object.assign({},state.roomData?.access,{collaboration:state.roomData?.collaboration,proposing:!!this.collaborationDraft,reviewing:!!state.collaborationReviewId,archived:!!(state.roomData?.instance.archived||state.roomData?.instance.closed)});if(!roomCanChange(access,this.planSnapshot(state),this.planSnapshot(Object.assign({},state,patch))))return {message:state.roomData?.instance.closed?'This room is closed. Open Rooms admin to reopen it.':access.archived?'This is an archived instance. Open the current week to edit.':access.role==='viewer'?'This is a view-only room link.':access.role==='member'?'Use Registration to update availability; an officer link is needed to edit the map.':'This change needs approval. Open Session & collaboration to propose it, or ask for an editing unlock.'};}return patch;},callback);}
+ setState(update,callback){const bypass=!!this.roomApplying;return super.setState((state,props)=>{let patch=typeof update==='function'?update(state,props):update;if(!patch)return patch;if(patch.regions&&patch.regions!==state.regions){try{patch={...patch,growthEdit:patch.growthEdit||null,regions:this.reflowReservedRegions(patch.regions)};}catch(error){return {message:error.message,regionDrawError:error.message};}}if(this.roomSession&&!bypass&&[...ROOM_COLLECTIONS,...ROOM_SETTINGS].some(k=>k in patch&&patch[k]!==state[k])){const access=Object.assign({},state.roomData?.access,{collaboration:state.roomData?.collaboration,proposing:!!this.collaborationDraft,reviewing:!!state.collaborationReviewId,archived:!!(state.roomData?.instance.archived||state.roomData?.instance.closed)});if(!roomCanChange(access,this.planSnapshot(state),this.planSnapshot(Object.assign({},state,patch))))return {message:state.roomData?.instance.closed?'This room is closed. Open Rooms admin to reopen it.':access.archived?'This is an archived instance. Open the current week to edit.':access.role==='viewer'?'This is a view-only room link.':access.role==='member'?'Use Registration to update availability; an officer link is needed to edit the map.':'This change needs approval. Open Session & collaboration to propose it, or ask for an editing unlock.'};}return patch;},callback);}
  parsePlanHash(hash){
   const raw=hash.replace(/^#/,''),legacy=new URLSearchParams(raw);
   if(!raw.startsWith('/'))return {code:legacy.get('room'),roster:legacy.get('roster')};
@@ -1087,7 +1087,7 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
   if(!this.allowWorkspace())return;
   if(key==='details'){this.setState({panelKind:'details',mobilePanel:'inspector'});return;}
   const r=zone===undefined?this.quickDeployRegion():zone;
-  const patch={assignmentError:null,activeWorkspace:key,quickAddOpen:false,importOpen:false,drawerSize:null,mode:'inspect',mobileMove:false,moveHQId:null,selectedPoolId:null,selectedId:null,selectedCell:null,selectedPoolDetails:null,regionEditId:null,message:null,zoneCreate:false,quickLayoutOpen:false,regionRosterView:key==='regions'?'alliances':'players'};
+  const patch={growthEdit:null,assignmentError:null,activeWorkspace:key,quickAddOpen:false,importOpen:false,drawerSize:null,mode:'inspect',mobileMove:false,moveHQId:null,selectedPoolId:null,selectedId:null,selectedCell:null,selectedPoolDetails:null,regionEditId:null,message:null,zoneCreate:false,quickLayoutOpen:false,regionRosterView:key==='regions'?'alliances':'players'};
   if(key!=='deployment'||zone!==undefined)this.cancelQuickDeployment();
   if(r||zone===null)Object.assign(patch,this.zoneScope(r));
   if(key==='players'){
@@ -1911,9 +1911,20 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
   const s=this.state,r=s.regions.find(z=>z.id===id);
   if(!r?.layout||r.layout.locked)return false;
   try{
-   const l=r.layout,{group,area,base,current,full,used,max}=this.growthInfo(r),extra=Number(value);
+   const edit=s.growthEdit?.id===id?s.growthEdit:{id,info:this.growthInfo(r),value:0};
+   const {group,area,base,current,full,used,max}=edit.info,extra=Number(value);
+   if(extra===edit.value)return true;
+   const apply=regions=>{
+    this.historyGroup='layout:'+r.layout.id+':growth:'+id;
+    this.setState({regions,growthEdit:{...edit,value:extra},shareInputs:{},quickDeployPreview:null,message:null});
+    return true;
+   };
+   if(extra===0){
+    const original=new Map(group.map(z=>[z.id,z]));
+    return apply(s.regions.map(z=>original.get(z.id)||z));
+   }
    if(!Number.isFinite(extra)||extra<=0||extra>max)throw Error('Choose an increase up to '+max+'%.');
-   const added=base*extra/100,total=used+added;
+   const added=extra===max?full-used:base*extra/100,total=used+added;
    let low=0,high=360;
    for(let i=0;i<44;i++){const mid=(low+high)/2;if(area(mid)<total)low=mid;else high=mid;}
    const span=Math.abs(total-full)<1e-7?360:high;
@@ -1928,8 +1939,7 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
     const expected=current*z.layout.share/100+(z.id===id?added:0);
     if(Math.abs(polyAreaMulti(regionPolys(regions.find(x=>x.id===z.id)))-expected)>Math.max(.0001,expected*.00001))throw Error('Unable to preserve neighbouring areas. Try a smaller increase.');
    }
-   this.historyGroup=null;
-   this.setState({regions,shareInputs:{},quickDeployPreview:null,message:'Zone expanded. Other zone areas are unchanged.'});return true;
+   return apply(regions);
   }catch(error){this.setState({message:error.message});return false;}
  }
  coverageText(r){
@@ -1937,15 +1947,16 @@ if(!this.roomSession){this.save();this.localPlanMemory=Object.assign({},this.sta
   return h('p',{className:'hint'},'Coverage · '+Number((100*used/base).toFixed(2))+'% of the original area');
  }
  renderGrowth(r){
-  const {max}=this.growthInfo(r);
+  const edit=this.state.growthEdit?.id===r.id?this.state.growthEdit:null;
+  const {max}=edit?.info||this.growthInfo(r),value=edit?.value||0,locked=!!r.layout.locked;
+  const remaining=Math.max(0,Number((max-value).toFixed(2)));
   return h('div',{className:'zgrowth'},
-   this.coverageText(r),
-   max>=.01?h('details',null,h('summary',null,'Expand into free space'),
-    h('p',{className:'hint'},'Add a percentage of the original area. Other zones may move. Their areas stay fixed while their percentages change.'),
-    h('form',{onSubmit:e=>{e.preventDefault();this.growZone(r.id,e.currentTarget.elements.extra.value);}},
-     h('label',{className:'field-label'},'Add area (%) · '+max+'% available',h('input',{key:max,className:'field',name:'extra',type:'number',min:.01,max,step:.01,required:true,defaultValue:Math.min(5,max),disabled:!!r.layout.locked})),
-     h('button',{type:'submit',className:'widebutton primary',disabled:!!r.layout.locked},'Expand zone')),
-     r.layout.locked?h('p',{className:'hint'},'Unlock this zone to expand it.'):null):h('p',{className:'hint'},'No free territory remains.'));
+   h('label',{className:'field-label'},'Expand into free space · +'+value+'%',
+    h('input',{type:'range',min:0,max:Math.max(0,max),step:.01,value,disabled:locked||max<=0,
+     'aria-label':'Expand into free space','aria-valuetext':value+'% added, '+remaining+'% available',
+     onChange:e=>this.growZone(r.id,e.target.value)})),
+   h('p',{className:'hint'},locked?'Unlock this zone to expand it.':remaining?remaining+'% available · Other zones keep their area.':'No free territory remains.'),
+   this.coverageText(r));
  }
  resizeRegionShare(id,rawShare){const s=this.state,target=s.regions.find(r=>r.id===id),share=Number(rawShare);if(!target?.layout||!Number.isFinite(share)||share<=0||share>100){this.setState({message:'Enter a share greater than 0 and at most 100%.'});return false;}if(target.layout.locked){this.setState({message:'Unlock this region’s share before resizing it.'});return false;}const group=s.regions.filter(r=>r.layout?.id===target.layout.id),fixed=group.filter(r=>r.id!==id&&r.layout.locked),others=group.filter(r=>r.id!==id&&!r.layout.locked),fixedTotal=fixed.reduce((n,r)=>n+r.layout.share,0),remaining=100-fixedTotal-share;if(remaining<-.000001||(others.length&&remaining<=.000001)||(!others.length&&fixed.length&&Math.abs(remaining)>.000001)){this.setState({message:others.length?'This share would use territory reserved by locked regions or leave no room for other unlocked regions.':'Unlock another region to redistribute its share.'});return false;}const oldOthers=others.reduce((n,r)=>n+r.layout.share,0),shares=group.map(r=>r.id===id?share:r.layout.locked?r.layout.share:remaining*r.layout.share/oldOthers);try{const l=target.layout,polygons=allocationPolygons(l.domain,l.start,l.span,shares),updates=new Map(group.map((r,i)=>[r.id,Object.assign({},r,{points:polygons[i],layout:Object.assign({},r.layout,{share:shares[i],offset:shares.slice(0,i).reduce((a,b)=>a+b,0)})})]));this.historyGroup='layout:'+l.id+':shares';this.setState({regions:s.regions.map(r=>updates.get(r.id)||r),regionShare:share,message:'Shares updated. Locked percentages preserved; unlocked regions adjusted proportionally.'});return true;}catch(err){this.setState({message:err.message});return false;}}
 
